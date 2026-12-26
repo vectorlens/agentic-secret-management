@@ -92,7 +92,9 @@ final class Delegate: NSObject, NSApplicationDelegate {
         guard let core else { return .terminateNow }
         DispatchQueue.global().async {
             core.drain()
-            DispatchQueue.main.async { sender.reply(toApplicationShouldTerminate: true) }
+            // Not through the main queue: when quitting began in a block of that queue, it runs nothing until we have quit.
+            RunLoop.main.perform(inModes: [.default, .modalPanel, .eventTracking]) { sender.reply(toApplicationShouldTerminate: true) }
+            CFRunLoopWakeUp(CFRunLoopGetMain())
         }
         return .terminateLater
     }
