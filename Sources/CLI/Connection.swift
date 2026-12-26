@@ -57,16 +57,24 @@ private func connected() throws -> Int32 {
     if let test = ProcessInfo.processInfo.environment["CHAPERONE_TEST_FOLDER"] { folder = Folder(test) }
     #endif
     if let connection = try attempt(folder.socket) { return connection }
-    guard let app = ownApp() else { throw Failure(message: "\(Product.name) is not running") }
+    let notSetUp = Failure(message: "\(Product.name) is not set up yet. Ask the person to finish the steps in its window, then try again")
+    guard let app = ownApp() else { throw isSetUp(folder) ? Failure(message: "\(Product.name) is not running") : notSetUp }
     let opener = Process()
     opener.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-    opener.arguments = ["-g", "-j", app]
+    opener.arguments = isSetUp(folder) ? ["-g", "-j", app] : ["-g", app]
     try? opener.run()
+    // Until then the app takes no requests, but it has just opened the window with the steps.
+    guard isSetUp(folder) else { throw notSetUp }
     for _ in 0..<40 {
         usleep(250_000)
         if let connection = try attempt(folder.socket) { return connection }
     }
     throw Failure(message: "\(Product.name) did not start; ask the person to open it once and check its menu")
+}
+
+private func isSetUp(_ folder: Folder) -> Bool {
+    guard let settings = FileManager.default.contents(atPath: folder.settings) else { return false }
+    return (try? JSONDecoder().decode(JSON.self, from: settings))?["account"]?.string != nil
 }
 
 /// Nil when nothing answers there.

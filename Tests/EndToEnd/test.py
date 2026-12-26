@@ -232,6 +232,13 @@ class EndToEnd(unittest.TestCase):
         done = subprocess.run(["sandbox-exec", "-p", "(version 1)(allow default)(deny network*)", CLI, "search", "x"], env=self.env, capture_output=True, text=True)
         self.assertIn("outside the sandbox", done.stderr)
 
+    def test_an_app_that_is_not_set_up_is_named_as_the_reason(self):
+        with tempfile.TemporaryDirectory(dir="/tmp") as empty:
+            for settings, reason in ((None, "not set up yet"), ("{}", "not set up yet"), ('{"account":"Acme"}', "is not running")):
+                if settings: Path(empty, "settings.json").write_text(settings)
+                done = subprocess.run([CLI, "search", "x"], env={**self.env, "CHAPERONE_TEST_FOLDER": empty}, capture_output=True, text=True, timeout=30)
+                self.assertIn(reason, done.stderr)
+
     def test_mcp_ends_with_its_client(self):
         client = McpClient(self.env)
         client.send("tools/call", {"name": "request_access", "arguments": {"items": ["Bank"], "reason": "x"}, "_meta": CURRENT}, id=1)
