@@ -1,6 +1,6 @@
 # Browser protocol, version 1
 
-Status: draft, not implemented yet.
+Status: implemented on both sides.
 
 ```
 extension  <-- native messaging -->  relay  <-- Unix socket -->  app
