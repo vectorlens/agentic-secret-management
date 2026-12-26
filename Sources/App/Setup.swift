@@ -23,6 +23,8 @@ final class Setup: ObservableObject {
 
     @Published private(set) var wasUsed = false
     @Published var opensAtLogin = true
+    /// While the person follows the steps in another app.
+    @Published private(set) var staysInFront = false
     /// Opened by a click on its title, instead of the next one to do.
     @Published var opened: Step?
 
@@ -41,12 +43,13 @@ final class Setup: ObservableObject {
     }
 
     /// For samples of the window.
-    init(sample: Step) {
+    init(sample: Step, isOpened: Bool = false) {
         (journal, isChromeConnected, connect) = (try! Journal(folder: NSTemporaryDirectory() + "keychaperone-sample"), { false }, { _, _ in })
         account = "Acme"
         if sample.rawValue > 0 { vaults = 12 }
         hasClaude = sample.rawValue > 1
         hasChrome = sample.rawValue > 2
+        isChromeOpened = isOpened
     }
 
     var hasAccount: Bool { vaults != nil }
@@ -78,7 +81,7 @@ final class Setup: ObservableObject {
         set(\.hasClaude, ClaudeCode.isConnected)
         set(\.hasChrome, isChromeConnected())
         set(\.wasUsed, !journal.entries(since: started).isEmpty)
-        if current != before { opened = nil }
+        if current != before { (opened, staysInFront) = (nil, false) }
     }
 
     /// Shows that the account chosen earlier still works, without asking 1Password anything.
@@ -87,7 +90,8 @@ final class Setup: ObservableObject {
     func connectAccount() {
         let name = account.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, !isConnecting else { return }
-        (isConnecting, accountProblem) = (true, nil)
+        // 1Password's own question must not end up under this window.
+        (isConnecting, accountProblem, staysInFront) = (true, nil, false)
         let source = Core.source(name)
         DispatchQueue.global().async { [self] in
             let result = Result { try source.vaults().count }
@@ -135,12 +139,21 @@ final class Setup: ObservableObject {
             return chromeProblem = t("Google Chrome is not on this Mac.")
         }
         NSWorkspace.shared.open([URL(string: "chrome://extensions/")!], withApplicationAt: chrome, configuration: NSWorkspace.OpenConfiguration())
-        isChromeOpened = true
+        (isChromeOpened, staysInFront) = (true, true)
+    }
+
+    func openOnePassword() {
+        guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.1password.1password") else {
+            NSWorkspace.shared.open(URL(string: "https://1password.com/downloads/mac/")!)
+            return
+        }
+        NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
+        staysInFront = true
     }
 
     func showExtension() { NSWorkspace.shared.activateFileViewerSelecting([BrowserFiles.extensionFolder]) }
 
-    func skipChrome() { (isChromeSkipped, opened) = (true, nil) }
+    func skipChrome() { (isChromeSkipped, opened, staysInFront) = (true, nil, false) }
 
     func finish() {
         try? Settings.change { $0.isSetUp = true }
