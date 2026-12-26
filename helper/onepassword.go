@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"sync"
 
@@ -113,7 +114,7 @@ func (o *onePassword) item(ctx context.Context, vault, id string) (item, error) 
 	return item{
 		overview: overview{ID: i.ID, Title: i.Title, Vault: i.VaultID, Category: string(i.Category),
 			Websites: each(i.Websites, toWebsite), Tags: each(i.Tags, same)},
-		Fields: fields, Files: files,
+		Addresses: addressesIn(i.Fields), Fields: fields, Files: files,
 	}, nil
 }
 
@@ -146,6 +147,24 @@ func toWebsite(w onepassword.Website) website {
 		fill = "host"
 	}
 	return website{URL: w.URL, Fill: fill}
+}
+
+// addressesIn gives only the scheme and host: the rest of an address can hold a token, as in a webhook.
+func addressesIn(fields []onepassword.ItemField) []website {
+	found := []website{}
+	for _, f := range fields {
+		if f.Value == "" || (f.FieldType != onepassword.ItemFieldTypeURL && f.ID != "hostname") {
+			continue
+		}
+		text := f.Value
+		if !strings.Contains(text, "://") {
+			text = "https://" + text
+		}
+		if address, err := url.Parse(text); err == nil && address.Host != "" {
+			found = append(found, website{URL: address.Scheme + "://" + address.Host, Fill: "host"})
+		}
+	}
+	return found
 }
 
 func same(text string) string { return text }

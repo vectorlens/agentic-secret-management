@@ -48,8 +48,10 @@ type field struct {
 // item describes an entry without its values. Those leave the helper only through resolve.
 type item struct {
 	overview
-	Fields []field  `json:"fields"`
-	Files  []string `json:"files"`
+	// Sites named in fields: only logins and passwords have websites, an API credential keeps its address in a field.
+	Addresses []website `json:"addresses"`
+	Fields    []field   `json:"fields"`
+	Files     []string  `json:"files"`
 }
 
 type resolved struct {

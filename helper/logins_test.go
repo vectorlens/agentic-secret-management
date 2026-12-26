@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/1password/onepassword-sdk-go"
@@ -77,5 +78,22 @@ func TestAForgottenConnectionIsMadeAgain(t *testing.T) {
 		if err != nil && errors.Is(unsure(err), errUnsure) == ended {
 			t.Errorf("%v: wrong about whether it was sent", err)
 		}
+	}
+}
+
+func TestAnAddressInAFieldGivesOnlyItsSite(t *testing.T) {
+	field := func(id string, kind onepassword.ItemFieldType, value string) onepassword.ItemField {
+		return onepassword.ItemField{ID: id, FieldType: kind, Value: value}
+	}
+	found := addressesIn([]onepassword.ItemField{
+		field("hostname", onepassword.ItemFieldTypeText, "api.example.com"),
+		field("f1", onepassword.ItemFieldTypeURL, "https://user:pass@hooks.example.com:8443/T0/secret?token=1#x"),
+		field("f2", onepassword.ItemFieldTypeConcealed, "https://hidden.example.com"),
+		field("f3", onepassword.ItemFieldTypeText, "https://note.example.com"),
+		field("f4", onepassword.ItemFieldTypeURL, ""),
+	})
+	want := []website{{URL: "https://api.example.com", Fill: "host"}, {URL: "https://hooks.example.com:8443", Fill: "host"}}
+	if !slices.Equal(found, want) {
+		t.Errorf("%v", found)
 	}
 }

@@ -334,11 +334,12 @@ public final class Sites {
     private func saveSecret(_ task: Task, _ clicks: [String], _ prefix: String?, _ query: ItemQuery, _ field: String) throws -> [String: JSON] {
         let item = try catalog.find(query)
         let described = try source.describe(item)
-        guard task.page.mayShowForm(of: described.websites) else {
+        let websites = described.websites + described.addresses
+        guard task.page.mayShowForm(of: websites) else {
             throw SourceError("the item \"\(item.title)\" is not saved for \(task.page.hostAndPort). If this is the right site, ask the person to add its address to the item in 1Password")
         }
         let field = line(field, limit: 100)
-        let target = Target(item: item, websites: described.websites, field: field, overwrites: try source.wouldOverwrite(field, in: item), isUnclear: (prefix ?? "").isEmpty)
+        let target = Target(item: item, websites: websites, field: field, overwrites: try source.wouldOverwrite(field, in: item), isUnclear: (prefix ?? "").isEmpty)
         let details: [SiteQuestion.Detail] = [.clicks(clicks), target.overwrites ? .overwrites(field) : .newField(field)]
         _ = try ask(task, .saveSecret, details, [.init(id: item.id, label: item.title, vault: item.vault.name)], suggested: item.id)
         synced { task.entry.touch([item]) }
