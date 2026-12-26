@@ -1,0 +1,8 @@
+{
+  "name": { "message": "Keychaperone" },
+  "description": { "message": "Loguje agentów AI na strony Twoimi hasłami, których agenci nie widzą." },
+  "connected": { "message": "Keychaperone działa" },
+  "notRunning": { "message": "Keychaperone nie jest uruchomiony na tym Macu. Otwórz aplikację, a potem kliknij tutaj." },
+  "otherVersion": { "message": "Keychaperone nie działa. Aplikacja i ta wtyczka mają różne wersje, więc zaktualizuj obie." },
+  "otherProfile": { "message": "Keychaperone tutaj nie działa. Jest połączony z innym profilem przeglądarki." }
+}

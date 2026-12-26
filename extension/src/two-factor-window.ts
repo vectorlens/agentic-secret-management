@@ -1,0 +1,248 @@
+import type { App } from "./app.ts";
+import type { Outcome } from "./protocol.ts";
+import { createPresser, openGuidedWindow, PATIENCE_MS, POLL_MS, USER_DEADLINE_MS } from "./guided-window.ts";
+import { type Frame, type OwnWindow, sleep } from "./own-window.ts";
+
+/** Polls without a code field before the site counts as having accepted the code. */
+const SETTLED_POLLS = 4;
+const RECOVERY_CODES_WAIT_MS = 8_000;
+const MAX_STORE_ATTEMPTS = 3;
+/** The last button is often what turns it on, so its request must not be cut off by closing the window. */
+const AFTER_LAST_BUTTON_MS = 3_000;
+const CODE_PERIOD_S = 30;
+/** Seconds into the period after which a code could expire on its way to the site. */
+const LATE_IN_PERIOD_S = 22;
+
+/**
+ * The secret is saved before the site is told about it, so the account can never demand codes nobody has.
+ * The code is sent once only: many sites follow up with a code field that turns the protection off again.
+ */
+export const enableTwoFactor = async (
+  url: string,
+  clicks: string[],
+  finishClicks: string[],
+  app: Pick<App, "mayClick" | "storeSetup" | "storeRecoveryCodes" | "askSecret">,
+  ended: AbortSignal,
+): Promise<Outcome> => {
+  const window = await openGuidedWindow(url, app.mayClick, ended);
+  const presser = createPresser(window, clicks);
+  const finisher = createPresser(window, finishClicks);
+  const deadline = Date.now() + USER_DEADLINE_MS;
+  const codesBefore = new Set<string>();
+  let started = clicks.length === 0;
+  let stored = false;
+  let codeSent = false;
+  let progressAt = Date.now();
+  let settled = 0;
+  let confirmedAt: number | null = null;
+  let codesSaved = false;
+  let storeAttempts = 0;
+  let finishedAt: number | null = finishClicks.length === 0 ? 0 : null;
+  let focused = false;
+  let previousSetup = "";
+  let previousCodes = "";
+
+  const close = async (outcome: Outcome): Promise<Outcome> => {
+    await window.close();
+    return outcome;
+  };
+  const askPerson = async (): Promise<void> => {
+    if (focused) return;
+    focused = true;
+    await window.focus();
+  };
+  const leaveOpen = async (outcome: Outcome): Promise<Outcome> => {
+    await window.focus();
+    return outcome;
+  };
+  const unfinished = (message: string): Outcome => ({ status: "two_factor_unfinished", message });
+  /** An accepted code is not enough: some sites turn it on only with the button after the recovery codes. */
+  const enabled = (): Outcome =>
+    finishedAt === null
+      ? unfinished(`Code accepted, recovery codes ${codesSaved ? "saved" : "NOT saved"}, last button not pressed by Keychaperone`)
+      : { status: "two_factor_on", recovery_codes: codesSaved ? "saved" : "not_found" };
+
+  while (Date.now() < deadline) {
+    await sleep(POLL_MS);
+    const view = await window.look();
+    if (view.state === "loading") continue;
+    if (view.state === "closed") {
+      if (confirmedAt !== null) return enabled();
+      return stored ? unfinished("The window was closed before the site accepted the code") : { status: "cancelled" };
+    }
+    if (view.state === "barred") {
+      if (confirmedAt !== null) return leaveOpen(enabled());
+      return stored ? leaveOpen(unfinished(view.reason)) : close(view.outcome);
+    }
+    const { frames } = view;
+
+    if (!stored) {
+      if (!started) for (const { code } of await recoveryCodes(window, frames)) codesBefore.add(code);
+      const setup = await findSetup(window, frames, started);
+      const current = setup?.candidates.join("\n") ?? "";
+      if (setup && current === previousSetup) {
+        const verdict = await app.storeSetup(setup.frame.origin, setup.candidates);
+        if (!verdict.ok) return close({ status: "failed", message: verdict.message });
+        stored = true;
+        window.keep();
+        presser.waitAfresh();
+        continue;
+      }
+      previousSetup = current;
+      if (setup) continue;
+      const press = await presser.press(frames);
+      if (press === "pressed") {
+        started = true;
+        progressAt = Date.now();
+      }
+      if (press === "stuck" || (press === "none_left" && Date.now() - progressAt > PATIENCE_MS)) await askPerson();
+      continue;
+    }
+
+    if (!codesSaved && storeAttempts < MAX_STORE_ATTEMPTS) {
+      const found = (await recoveryCodes(window, frames)).filter(({ code }) => !codesBefore.has(code));
+      const current = found.map(({ code }) => code).join("\n");
+      if (found[0] && current === previousCodes) {
+        storeAttempts++;
+        const verdict = await app.storeRecoveryCodes(found[0].frame.origin, found.map(({ code }) => code));
+        codesSaved = verdict.ok;
+        if (!verdict.ok && (verdict.declined || verdict.unknown)) storeAttempts = MAX_STORE_ATTEMPTS;
+      }
+      previousCodes = current;
+    }
+
+    if (confirmedAt === null) {
+      const field = await findCodeField(window, frames);
+      if (codeSent) {
+        settled = field ? 0 : settled + 1;
+        if (settled >= SETTLED_POLLS || codesSaved) confirmedAt = Date.now();
+        else if (field && Date.now() - progressAt > PATIENCE_MS) await askPerson();
+        continue;
+      }
+      if (!field) {
+        const press = await presser.press(frames);
+        if (press === "stuck" || press === "none_left") await askPerson();
+        continue;
+      }
+      if ((Date.now() / 1000) % CODE_PERIOD_S > LATE_IN_PERIOD_S) continue;
+      const answer = await app.askSecret("otp", field.frame.origin, field.submitsTo);
+      if (answer.status !== "value") {
+        const reason = answer.status === "failed" ? answer.message : "Keychaperone could not give a code to this page";
+        return leaveOpen(unfinished(reason));
+      }
+      codeSent = true;
+      progressAt = Date.now();
+      if (!(await window.run(field.frame, (otp) => globalThis.keychaperone!.fillLogin({ otp }), answer.value))) {
+        await askPerson();
+      }
+      continue;
+    }
+
+    if (!codesSaved) {
+      const press = await presser.press(frames);
+      if (press !== "none_left" && press !== "stuck") continue;
+      // The person may have to move the page on; the codes are saved as soon as they show up.
+      if (Date.now() - confirmedAt > RECOVERY_CODES_WAIT_MS) await askPerson();
+      finisher.waitAfresh();
+      continue;
+    }
+    if (finishedAt !== null) {
+      if (Date.now() - finishedAt > AFTER_LAST_BUTTON_MS) return close(enabled());
+      continue;
+    }
+    const press = await finisher.press(frames);
+    if (press === "none_left") finishedAt = Date.now();
+    // Some sites unlock the button only after the person has downloaded the codes.
+    if (press === "stuck") await askPerson();
+  }
+  if (confirmedAt !== null) return leaveOpen(enabled());
+  return stored ? leaveOpen(unfinished("The site did not accept the code")) : close({ status: "timed_out" });
+};
+
+/** For an account that already has two-factor sign-in on. */
+export const saveRecoveryCodes = async (
+  url: string,
+  clicks: string[],
+  app: Pick<App, "mayClick" | "storeRecoveryCodes">,
+  ended: AbortSignal,
+): Promise<Outcome> => {
+  const window = await openGuidedWindow(url, app.mayClick, ended);
+  const presser = createPresser(window, clicks);
+  const deadline = Date.now() + USER_DEADLINE_MS;
+  const openedAt = Date.now();
+  const codesBefore = new Set<string>();
+  let clicked = clicks.length === 0;
+  let previous = "";
+  let focused = false;
+
+  while (Date.now() < deadline) {
+    await sleep(POLL_MS);
+    const view = await window.look();
+    if (view.state === "loading") continue;
+    if (view.state === "closed") return { status: "cancelled" };
+    if (view.state === "barred") {
+      await window.close();
+      return view.outcome;
+    }
+    const codes = await recoveryCodes(window, view.frames);
+    if (!clicked) {
+      for (const { code } of codes) codesBefore.add(code);
+      const press = await presser.press(view.frames);
+      if (press === "none_left") clicked = true;
+      if (press === "stuck" && !focused) {
+        focused = true;
+        await window.focus();
+      }
+      continue;
+    }
+    const found = codes.filter(({ code }) => !codesBefore.has(code));
+    const current = found.map(({ code }) => code).join("\n");
+    if (found[0] && current === previous) {
+      const verdict = await app.storeRecoveryCodes(found[0].frame.origin, found.map(({ code }) => code));
+      if (verdict.ok) {
+        await window.close();
+        return { status: "recovery_codes_saved", count: found.length };
+      }
+      await window.focus();
+      return { status: "not_saved", message: verdict.message };
+    }
+    previous = current;
+    // The site may ask for the password or a code again first.
+    if (!found[0] && !focused && Date.now() - openedAt > RECOVERY_CODES_WAIT_MS) {
+      focused = true;
+      await window.focus();
+    }
+  }
+  await window.close();
+  return { status: "timed_out" };
+};
+
+const findSetup = async (
+  window: OwnWindow,
+  frames: Frame[],
+  started: boolean,
+): Promise<{ frame: Frame; candidates: string[] } | null> => {
+  for (const frame of frames) {
+    const setup = await window.run(frame, () => globalThis.keychaperone!.twoFactorSetup());
+    // A typed-out secret is only a guess, so it counts once the set-up has been opened.
+    const candidates = setup?.links.length ? setup.links : started ? (setup?.manual ?? []) : [];
+    if (candidates.length > 0) return { frame, candidates };
+  }
+  return null;
+};
+
+const recoveryCodes = async (window: OwnWindow, frames: Frame[]): Promise<{ frame: Frame; code: string }[]> => {
+  for (const frame of frames) {
+    const codes = await window.run(frame, () => globalThis.keychaperone!.recoveryCodes());
+    if (codes?.length) return codes.map((code) => ({ frame, code }));
+  }
+  return [];
+};
+
+const findCodeField = async (window: OwnWindow, frames: Frame[]): Promise<{ frame: Frame; submitsTo: string } | null> => {
+  for (const frame of frames) {
+    const fields = await window.run(frame, () => globalThis.keychaperone!.loginFields());
+    if (fields?.otp) return { frame, submitsTo: fields.codeSubmitsTo };
+  }
+  return null;
+};

@@ -1,0 +1,8 @@
+{
+  "name": { "message": "Keychaperone" },
+  "description": { "message": "Signs AI agents in to websites with your passwords, which they never see." },
+  "connected": { "message": "Keychaperone is working" },
+  "notRunning": { "message": "Keychaperone is not running on this Mac. Open the app, then click here." },
+  "otherVersion": { "message": "Keychaperone is not working. The app and this extension are different versions, so update both." },
+  "otherProfile": { "message": "Keychaperone is not working here. It is connected to another browser profile." }
+}

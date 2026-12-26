@@ -13,7 +13,8 @@ Chrome starts a native messaging host itself and talks to it over stdin and stdo
 1. Chrome starts the relay and passes the extension's origin as its first argument.
 2. The relay connects to `browser.sock` in the app's support folder (folder 0700, socket 0600). It checks that the other side is the app before it passes anything on, because keys captured from a page travel in that direction. If the app is not running, the relay exits and the extension tries again within a minute.
 3. The app checks the relay before it reads a single byte.
-4. The extension sends `hello`. Nothing else is accepted before it.
+4. The extension sends `hello`. Nothing else is accepted before it, and the app closes the connection when it does not come within 5 s.
+5. The app answers with its own `hello`, or with `refused` and the end of the connection.
 
 ### What the app checks
 
@@ -25,7 +26,7 @@ All of it, on every connection. The process is identified by its audit token (`L
 - That browser was not started with `--user-data-dir`, `--load-extension` or `--remote-debugging-*`. Otherwise any program could open a genuine browser with its own copy of the extension.
 - The origin in the relay's arguments is on the list of allowed extensions.
 
-One connection at a time. A second one is refused while the first is open, so a later program cannot take over a running task.
+One connection at a time, with up to 5 tasks at once on it. A second one is refused while the first is open, so a later program cannot take over a running task.
 
 This does not stop a program that can already change the person's browser profile on disk. The approval window, which shows the exact address, is the last line there.
 
@@ -47,11 +48,13 @@ type ExtensionToApp =
 
 type AppToExtension =
   | { type: "hello"; protocol: 1 }
-  | { type: "incompatible"; message: string }
+  | { type: "refused"; reason: "version" | "busy" }
+  | { type: "reload" }
   | { type: "start"; taskId: string; mode: "login"; url: string }
   | { type: "start"; taskId: string; mode: "signup"; url: string; profile: SignupProfile }
-  | { type: "start"; taskId: string; mode: "save"; url: string; clicks: string[]; prefix: string | null }
+  | { type: "start"; taskId: string; mode: "save"; url: string; clicks: string[]; prefix?: string | null }
   | { type: "start"; taskId: string; mode: "twoFactor"; url: string; clicks: string[]; finishClicks: string[] }
+  | { type: "start"; taskId: string; mode: "recoveryCodes"; url: string; clicks: string[] }
   | { type: "secret"; requestId: string; answer: SecretAnswer }
   | { type: "verdict"; requestId: string; verdict: Verdict };
 
@@ -61,7 +64,7 @@ type SecretAnswer =
   | { status: "site_mismatch"; address: string }
   | { status: "failed"; message: string };
 
-type Verdict = { ok: true } | { ok: false; declined: boolean; message: string };
+type Verdict = { ok: true } | { ok: false; declined: boolean; unknown?: true; message: string };
 
 type SignupProfile = {
   username: string;
@@ -81,13 +84,20 @@ type Outcome =
   | { status: "failed"; message: string }
   | { status: "not_saved"; message: string }
   | { status: "two_factor_on"; recovery_codes: "saved" | "not_found" }
-  | { status: "two_factor_unfinished"; message: string };
+  | { status: "two_factor_unfinished"; message: string }
+  | { status: "recovery_codes_saved"; count: number };
 ```
 
-- `incompatible` is followed by the end of the connection. The extension shows its message to the person and does not retry until it is updated.
+- `refused` is followed by the end of the connection. `version`: the app and the extension speak different versions of this protocol. `busy`: another browser profile is connected. The extension tells the person which, in their language, and tries again every minute.
+- `reload` comes right after the app's `hello` when the files on disk are a newer version of the extension, at most once per version. The extension reloads itself as soon as no task is running.
+- `recoveryCodes` as a mode saves the recovery codes of an account that already has two-factor sign-in on.
 - `start` is sent only after the person approved, and for `signup` only after the new password is saved.
 - `finished` is sent exactly once per task. After it, the app gives that task no more secrets.
 - `declined` means a person said no. The extension does not repeat that request.
+- `unknown` means that a save may have happened. The extension does not repeat it either.
+- `failed` as the answer to `needSecret` ends the task with that message if nothing has been typed yet. Otherwise the window stays for the person to finish.
+- `values`, `candidates` and `codes` hold at most 20 texts of at most 8 KB each, so that a page cannot fill a frame. The extension leaves out the rest, except for recovery codes: it does not save an incomplete list.
+- Texts taken from a page (`page`, `message`, the account a two-factor secret was made for) are cut to 200 characters.
 - `submitted` means the form was sent, not that anyone is signed in.
 
 ## Every request gets one answer
@@ -100,7 +110,7 @@ The app starts a deadline when it reads a request and answers when it passes, wh
 | `needSecret` | 30 s | 45 s |
 | `captured`, `twoFactorSetup`, `recoveryCodes` | 180 s, with 120 s of it for the approval window | 200 s |
 
-When a save runs past its deadline, the answer says that the result is unknown, never that nothing was saved.
+When a save runs past its deadline, the answer is `unknown`, never that nothing was saved.
 
 An answer to a request the extension already gave up on is dropped.
 
@@ -109,7 +119,7 @@ An answer to a request the extension already gave up on is dropped.
 Either side closing ends the relay, and the relay's end closes the other side. So the extension always sees a disconnect, also when the app crashes or quits.
 
 - The app ends every open task of that connection, closes its approval window, forgets the secrets it held for it and tells the agent the task failed. A save already sent to the password manager is checked, not repeated.
-- The extension treats waiting requests as refused and closes its windows.
+- The extension treats waiting requests as refused, and saves among them as `unknown`. It clears and closes the windows of open tasks, except where that would lose something shown or accepted only once: `save` after a click, `twoFactor` once the secret was stored, `signup` once the password was typed. Those stay open for the person.
 - Nothing carries over to the next connection. The agent asks again and the person approves again.
 
 ## Where a secret may go
@@ -118,8 +128,8 @@ The app decides; the extension only reports addresses. Checked for every secret 
 
 - `https` only, plain `http` only on localhost.
 - Same port and exactly the same host as the saved address, with or without `www.`.
-- The form must send to that same host, or to its subdomain when the item's autofill setting allows it.
-- A one-time code is given only after the password in the same task.
+- The form must send to that same host, to its subdomain when the item's autofill setting allows it, or to any other address saved in the same item.
+- When signing in, a one-time code is given only after the password in the same task.
 - Per task: 20 usernames, 3 passwords, 3 codes, and a new two-factor code once.
 
 ## Reading and writing 1Password
