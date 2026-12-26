@@ -1,0 +1,194 @@
+import Foundation
+import Shared
+import Testing
+
+@testable import Broker
+
+/// Counts what is asked, so that tests see when the copy in memory was used.
+final class FakeSource: SecretSource {
+    var version = 1
+    private let lock = NSLock()
+    private(set) var listed = 0
+    var broken: [String: SourceError] = [:]
+    var titles = ["i1": "Stripe key", "i2": "Registry token"]
+    let development = VaultName(id: "v1", name: "Development")
+    let home = VaultName(id: "v2", name: "Home")
+
+    func vaults() -> [(vault: VaultName, version: Int)] { [(development, version), (home, 1)] }
+    func items(in vault: VaultName) throws -> [ListedItem] {
+        lock.lock()
+        listed += 1
+        lock.unlock()
+        if let error = broken[vault.id] { throw error }
+        func item(_ id: String, _ title: String) -> ListedItem {
+            ListedItem(id: id, title: title, category: "Login", websites: [Website(url: "https://pay.example", fill: .site)], tags: ["ci"])
+        }
+        return vault == home ? [item("h1", "Stripe key")] : titles.sorted { $0.key < $1.key }.map(item)
+    }
+    func describe(_ item: ItemName) -> DescribedItem { DescribedItem(category: "Login", websites: [], fields: [], files: []) }
+    func resolve(_ secrets: [(item: ItemName, field: String)]) -> [String] { secrets.map(\.field) }
+}
+
+final class FakePerson: Approver {
+    var answers: [Answer]
+    var asked: [Question] = []
+    init(_ answers: Answer...) { self.answers = answers }
+    func ask(_ question: Question, until deadline: Date, cancelled: @escaping () -> Bool) -> Answer {
+        asked.append(question)
+        return answers.isEmpty ? .none : answers.removeFirst()
+    }
+}
+
+let vault = VaultName(id: "v1", name: "Development")
+let otherVault = VaultName(id: "v2", name: "Home")
+let first = ItemName(id: "i1", title: "Stripe key", vault: vault)
+let second = ItemName(id: "i2", title: "Registry token", vault: vault)
+let elsewhere = ItemName(id: "h1", title: "Bank", vault: otherVault)
+let caller = Caller(agent: "Test", process: ProcessName(getpid())!, title: "Session")
+let otherCaller = Caller(agent: "Test", process: ProcessName(getppid())!, title: "Other")
+
+func question(_ items: ItemName..., from who: Caller = caller) -> Question { Question(caller: who, action: .run, items: items) }
+
+@Suite struct Approvals {
+    @Test func onceIsAskedAgain() throws {
+        let person = FakePerson(.allowed(.items, .once), .allowed(.items, .once))
+        let gate = Gate(approver: person)
+        #expect(try gate.check(question(first)) { false } != nil)
+        #expect(try gate.check(question(first)) { false } != nil)
+        #expect(person.asked.count == 2)
+    }
+
+    @Test func sessionCoversOnlyThatItemAndThatSession() throws {
+        let person = FakePerson(.allowed(.items, .session), .denied, .denied)
+        let gate = Gate(approver: person)
+        _ = try gate.check(question(first)) { false }
+        #expect(try gate.check(question(first)) { false } == nil)
+        #expect(throws: Refusal.self) { try gate.check(question(first, second)) { false } }
+        // Only what was not agreed to yet is asked about.
+        #expect(person.asked[1].items == [second])
+        #expect(throws: Refusal.self) { try gate.check(question(first, from: otherCaller)) { false } }
+    }
+
+    @Test func vaultCoversItsOtherItemsButNoOtherVault() throws {
+        let person = FakePerson(.allowed(.vaults, .session), .denied)
+        let gate = Gate(approver: person)
+        _ = try gate.check(question(first)) { false }
+        #expect(try gate.check(question(second)) { false } == nil)
+        #expect(throws: Refusal.self) { try gate.check(question(elsewhere)) { false } }
+    }
+
+    @Test func refusalIsRememberedWithoutAskingAgain() {
+        let person = FakePerson(.denied, .allowed(.items, .session))
+        let gate = Gate(approver: person)
+        for _ in 0..<2 { #expect(throws: Refusal.self) { try gate.check(question(first)) { false } } }
+        #expect(person.asked.count == 1)
+    }
+
+    @Test func takingBackAsksAgain() throws {
+        let person = FakePerson(.allowed(.everything, .hours(1)), .denied)
+        let gate = Gate(approver: person)
+        _ = try gate.check(question(first)) { false }
+        #expect(gate.openSessions == 1)
+        gate.revokeAll()
+        #expect(gate.openSessions == 0)
+        #expect(throws: Refusal.self) { try gate.check(question(first)) { false } }
+    }
+
+    @Test func consentRunsOut() {
+        let now = Date()
+        let consent = Consent(scope: .everything, until: now + 10)
+        #expect(consent.covers(first, at: now))
+        #expect(!consent.covers(first, at: now + 11))
+    }
+
+    @Test func everythingIsNeverOfferedForASession() {
+        #expect(!Period.choices(for: .everything).contains(.session))
+    }
+}
+
+@Suite struct Finding {
+    @Test func aTitleInTwoVaultsIsNotGuessed() throws {
+        let catalog = Catalog(source: FakeSource())
+        #expect(throws: SourceError.self) { try catalog.find(ItemQuery("Stripe key")!) }
+        #expect(try catalog.find(ItemQuery("op://development/stripe KEY/password")!).id == "i1")
+        #expect(try catalog.find(ItemQuery("h1")!).vault == FakeSource().home)
+    }
+
+    @Test func searchNeedsEveryWord() throws {
+        let catalog = Catalog(source: FakeSource())
+        #expect(try catalog.search(["stripe", "devel"], vault: nil).found.map(\.item.id) == ["i1"])
+        #expect(try catalog.search(["pay.example", "ci"], vault: "Home").found.map(\.item.id) == ["h1"])
+        #expect(throws: SourceError.self) { try catalog.search(["x"], vault: "Nope") }
+    }
+
+    @Test func onlyAVaultWithoutAccessIsLeftOut() throws {
+        let source = FakeSource()
+        source.broken["v2"] = SourceError("no", isDenied: true)
+        let catalog = Catalog(source: source)
+        let result = try catalog.search(["stripe"], vault: nil)
+        #expect(result.found.map(\.item.id) == ["i1"])
+        #expect(result.unreadable == 1)
+        #expect(throws: SourceError.self) { try catalog.search(["stripe"], vault: "Home") }
+        source.broken["v2"] = nil
+        #expect(try catalog.search(["stripe"], vault: "Home").found.count == 1)
+
+        // With one vault missing by accident, a title would look unique when it is not.
+        let unlucky = FakeSource()
+        unlucky.broken["v2"] = SourceError("timed out")
+        #expect(throws: SourceError("timed out")) { try Catalog(source: unlucky).find(ItemQuery("Stripe key")!) }
+    }
+
+    @Test func aVaultIsListedAgainOnlyAfterAChange() throws {
+        let source = FakeSource()
+        let catalog = Catalog(source: source, freshness: 0)
+        _ = try catalog.find(ItemQuery("op://v1/i1")!)
+        _ = try catalog.find(ItemQuery("op://v1/i2")!)
+        #expect(source.listed == 1)
+        source.version = 2
+        source.titles["i3"] = "New"
+        #expect(try catalog.find(ItemQuery("op://v1/New")!).id == "i3")
+        #expect(source.listed == 2)
+    }
+}
+
+@Suite struct Text {
+    func masked(_ secrets: [String], _ parts: String...) -> String {
+        var masker = Masker(secrets: secrets)
+        var output: [UInt8] = []
+        for part in parts { output += masker.feed(Array(part.utf8)) }
+        return String(decoding: output + masker.finish(), as: UTF8.self)
+    }
+
+    @Test func secretsAreHiddenAlsoWhenSplit() {
+        #expect(masked(["hunter2"], "a hunter2 b") == "a <concealed> b")
+        #expect(masked(["hunter2"], "a hun", "ter2 b hun") == "a <concealed> b hun")
+        #expect(masked(["abcd", "abcdef"], "abcd", "ef abcd") == "<concealed> <concealed>")
+        #expect(masked(["-----BEGIN-----\nAAAABBBBCCCCDDDD\n"], "x AAAABBBBCCCCDDDD") == "x <concealed>")
+        #expect(masked(["abc"], "abc") == "abc")
+    }
+
+    @Test func envFile() throws {
+        let parsed = try parseEnvFile("# c\nexport A=\"op://v/i/f\"\nB = plain # note\nC='x # y'\n\n")
+        #expect(parsed.secrets == [Variable(name: "A", reference: Reference("op://v/i/f")!)])
+        #expect(parsed.plain == ["B": "plain", "C": "x # y"])
+        #expect(throws: EnvFileError.self) { try parseEnvFile("A=op://v/i") }
+        #expect(throws: EnvFileError.self) { try parseEnvFile("no equals") }
+    }
+
+    @Test func namesCannotHideOrReorderText() {
+        #expect(line("a\u{202E}b\n\u{1B}c", limit: 10) == "ab c")
+        #expect(line("abcdef", limit: 4) == "abc…")
+        #expect(bareAddress("https://u:p@host.example/a?token=1#x") == "https://host.example/a")
+    }
+
+    @Test func outlineUsesIDsForUnclearLabels() {
+        let field = { DescribedItem.Field(id: $0, label: $1, section: nil, type: "Concealed") }
+        let described = DescribedItem(category: "Login", websites: [], fields: [field("f1", "key"), field("f2", "same"), field("f3", "same"), field("f4", "a/b")], files: [])
+        #expect(outline(first, described).fields.map(\.reference) == ["op://v1/i1/key", "op://v1/i1/f2", "op://v1/i1/f3", "op://v1/i1/f4"])
+    }
+
+    @Test func projectIsTheRepositoryAndNotASharedFolder() {
+        #expect(project(ofFolder: "/Users/x/code/shop", home: "/Users/x") == "shop")
+        for folder in ["/Users/x", "/Users/x/Library/App/1", "/Users/x/.cache/a", "/private/tmp/a", "/"] { #expect(project(ofFolder: folder, home: "/Users/x") == nil) }
+    }
+}

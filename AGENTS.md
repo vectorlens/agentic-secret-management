@@ -9,3 +9,5 @@
 - 1Password is the first source of secrets, behind an interface, through its official SDK. Types from it stay inside that module.
 - Tests use hand-written fakes, not mocks.
 - `main` stays releasable. Work in a separate worktree; merge pull requests with rebase only.
+- `scripts/test.sh` before every commit. After a change to a window, look at it: `Keychaperone --draw-windows <folder>` draws samples without showing anything.
+- `design/icon.svg` is a full square on purpose: with rounded corners or a margin, macOS 26 and later add a gloss that blurs the key. `Resources/AppIcon.icns` is made from it.
