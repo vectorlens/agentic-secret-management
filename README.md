@@ -1,8 +1,8 @@
 # Keychaperone
 
-A macOS app that lets AI agents use your passwords and API keys without seeing them. You approve each use with Touch ID and can check later which agent used what.
+Use 1Password with Claude Code and Codex without showing them your passwords and API keys. When an agent needs a secret, a window on your Mac says which conversation asks, for what and why. You approve with Touch ID, and the secret goes to the command, not to the conversation.
 
-Install it from [vectorlens.ai/keychaperone](https://vectorlens.ai/en/keychaperone/).
+Keychaperone is a macOS app with an MCP server, a command and a Chrome extension. It sends nothing anywhere: no account, no cloud, no telemetry. [Product page](https://vectorlens.ai/en/keychaperone/)
 
 ## What an agent can do
 
@@ -18,7 +18,7 @@ With the Chrome extension, an agent can also ask to be signed in to a website, t
 
 You approve an item, its vault or everything, once, for a while or until the agent's session ends. Consents live in memory only.
 
-It protects against secrets landing in conversations and against uses you did not expect. It cannot stop a program you approved from passing a secret on, or other software on your Mac that can already change your files. With View > Developer > Allow JavaScript from Apple Events turned on in Chrome, any program can read Chrome's pages, the sign-in window included; the setup window says so when it is on.
+It protects against secrets landing in conversations and against uses you did not expect. What it cannot stop is in [SECURITY.md](SECURITY.md#what-it-does-not-stop).
 
 ## Installing
 
@@ -36,8 +36,6 @@ It puts the app in Applications, without an administrator password, and opens a 
 Needs macOS 14 or newer and the 1Password app. The setup window opens again from the key in the menu bar.
 
 Only connected agents are answered. The app knows them by the signature of Anthropic or OpenAI on the running program, not by what they say. Any other program, and an agent you have not connected, gets nothing, not even names of items. Disconnecting works at once and takes back what you had allowed.
-
-What this does not stop: a script that a connected agent runs looks like that agent. So allow single items rather than whole vaults, and check in the window what is being asked for.
 
 To make Claude prefer it to other ways of reading 1Password, add a line to `~/.claude/CLAUDE.md`:
 
@@ -64,6 +62,12 @@ No tool returns a secret. After you agree, the agent runs its command with `keyc
 - An agent that runs commands in a sandbox has to run `keychaperone run` outside it, or be allowed to connect to `~/Library/Application Support/Keychaperone/socket`. Codex blocks this by default.
 - Consent "until the session ends" belongs to the agent's process. Apps that keep several conversations in one process share it between them.
 
+## What it cannot do yet
+
+- Other password managers. 1Password sits behind an interface, so another one can be added.
+- Passkeys, "Sign in with Google" and codes sent by text message or email. For a code, the sign-in window waits for you to type it.
+- Windows and Linux.
+
 ## Developing
 
 ```sh
@@ -74,6 +78,12 @@ scripts/release.sh  # build/release: the app for all Macs and its install script
 
 Needs Go, Node 24, Swift 6 from Apple's Command Line Tools (`xcode-select --install`) and Playwright's Chromium for the tests.
 
+How to change the code: [CONTRIBUTING.md](CONTRIBUTING.md). How the extension and the app talk: [docs/browser-protocol.md](docs/browser-protocol.md).
+
 A release: raise `version` in `Sources/Shared/Product.swift`, and in `extension/static/manifest.json` when the extension changed, run `scripts/release.sh` and put both files where the page serves them.
 
 - [How the browser extension talks to the app](docs/browser-protocol.md)
+
+## License
+
+[Apache 2.0](LICENSE). Made by [VECTORLENS](https://vectorlens.ai/). 1Password, Anthropic, OpenAI and Google do not make or endorse it; their names belong to them.
