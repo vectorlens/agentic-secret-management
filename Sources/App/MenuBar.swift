@@ -49,7 +49,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
             let row = action(line(title, limit: 110), #selector(openSession(_:)))
             row.representedObject = entry.caller.link
             row.isEnabled = entry.caller.link != nil
-            row.toolTip = entry.caller.task
+            row.toolTip = entry.caller.step
             menu.addItem(row)
         }
         menu.addItem(.separator())

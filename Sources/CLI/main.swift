@@ -13,7 +13,7 @@ let usage = """
       \(Product.command) run --secret NAME=op://vault/item/field [--secret ...] [--env-file <file>] -- <command>
                                                     run a command with secrets in its environment, hidden in its output
       \(Product.command) read op://vault/item/field | <command>
-                                                    pass one value on; never printed into the conversation
+                                                    pass one value on; stopped when it would go straight to the agent
       \(Product.command) mcp                                  serve AI apps over MCP on standard input and output
 
     <item> is op://vault/item, a title or an ID. Add --json to search and show for machine-readable output.

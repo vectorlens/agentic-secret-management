@@ -163,6 +163,21 @@ private let key: JSON = "sk-test-0123456789abcdef"
         #expect(browsing.link.starts == 0)
     }
 
+    @Test func anAgentDisconnectedWhileChromeWasStartingAsksNothing() throws {
+        let browsing = try Browsing(.chosen("shop"))
+        #expect(throws: SourceError("the person disconnected this agent")) { try browsing.sites.answer(.login(page, account: nil), caller) { false } }
+        #expect(browsing.asked.isEmpty && browsing.link.starts == 0)
+    }
+
+    @Test func theJournalDoesNotKeepWhatThePersonWrote() throws {
+        let journal = try Journal(folder: NSTemporaryDirectory() + "keychaperone-" + UUID().uuidString)
+        var talkative = caller
+        talkative.task = "the password is hunter2"
+        journal.add(Entry(caller: talkative, action: .search))
+        let entry = try #require(journal.entries(since: .distantPast).last)
+        #expect(entry.caller.title == caller.title && entry.caller.task == nil)
+    }
+
     @Test func aKeyMayGoToAnItemThatNamesItsSiteInAField() throws {
         let save = { SiteRequest.saveSecret(SitePage(url: $0, reason: "a key"), clicks: ["Create"], prefix: "sk-", item: ItemQuery("shop")!, field: "key") }
         let browsing = try Browsing(.chosen("shop"))

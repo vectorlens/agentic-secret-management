@@ -106,6 +106,19 @@ func question(_ items: ItemName..., from who: Caller = caller) -> Question { Que
         #expect(throws: Refusal.self) { try gate.check(question(first)) { false } }
     }
 
+    @Test func noMoreItemsThanTheWindowNames() throws {
+        let person = FakePerson(.allowed(.items, .session), .allowed(.everything, .hours(1)))
+        let gate = Gate(approver: person)
+        let many = (0...Question.mostItems).map { ItemName(id: "m\($0)", title: "Key \($0)", vault: vault) }
+        let all = Question(caller: caller, action: .access, items: many)
+        #expect(throws: Refusal.self) { try gate.check(all) { false } }
+        #expect(person.asked.isEmpty)
+        // Those already allowed do not count.
+        _ = try gate.check(question(many[0])) { false }
+        #expect(try gate.check(all) { false } != nil)
+        #expect(person.asked[1].items.count == Question.mostItems)
+    }
+
     @Test func consentRunsOut() {
         let now = Date()
         let consent = Consent(scope: .everything, until: now + 10)
@@ -228,7 +241,9 @@ func question(_ items: ItemName..., from who: Caller = caller) -> Question { Que
     @Test func namesCannotHideOrReorderText() {
         #expect(line("a\u{202E}b\n\u{1B}c", limit: 10) == "ab c")
         #expect(line("abcdef", limit: 4) == "abc…")
-        #expect(bareAddress("https://u:p@host.example/a?token=1#x") == "https://host.example/a")
+        #expect(site(ofAddress: "https://u:p@host.example:8443/hooks/T1/s3cret?token=1#x") == "https://host.example:8443")
+        #expect(site(ofAddress: "host.example/s3cret") == "https://host.example")
+        #expect(site(ofAddress: "not an address") == nil)
     }
 
     @Test func outlineUsesIDsForUnclearLabels() {

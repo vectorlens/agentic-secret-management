@@ -121,8 +121,8 @@ public final class Server {
         guard let sites else { return refuse(connection, "this app has no browser") }
         let reply: Reply
         do {
-            reply = try sites.answer(request, caller)
-            if !admission.admits(caller.agent) { sites.endTasks(of: caller.agent) }
+            let answered = try sites.answer(request, caller) { [admission] in admission.admits(caller.agent) }
+            reply = admission.admits(caller.agent) ? answered : .refused(Self.notConnected(caller.agent))
         } catch {
             reply = .refused((error as? SourceError)?.message ?? "something went wrong in the app; its log has the details")
         }
@@ -231,7 +231,7 @@ private func reference(_ item: ItemName) -> String { "op://\(item.vault.id)/\(it
 func outline(_ item: ItemName, _ described: DescribedItem) -> Outline {
     Outline(
         title: item.title, vault: item.vault.name, category: described.category,
-        websites: described.websites.compactMap { bareAddress($0.url) },
+        websites: described.websites.compactMap { site(ofAddress: $0.url) },
         fields: described.fields.map { field in
             // A label can repeat or hold a slash; the ID does not.
             let isPlain = !field.label.isEmpty && !field.label.contains("/") && described.fields.filter { $0.label == field.label }.count == 1

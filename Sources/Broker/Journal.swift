@@ -27,7 +27,7 @@ public struct Entry: Codable {
     public var note: String?
 }
 
-/// One file a day, kept for two weeks. Holds names, never values.
+/// One file a day, kept for two weeks. Holds names, never values, and not what the person wrote: a message can hold a password.
 public final class Journal {
     private let folder: String
     private let lock = NSLock()
@@ -39,6 +39,8 @@ public final class Journal {
     }
 
     func add(_ entry: Entry) {
+        var entry = entry
+        entry.caller.task = nil
         lock.lock()
         defer { lock.unlock() }
         let path = "\(folder)/\(day(entry.at)).jsonl"

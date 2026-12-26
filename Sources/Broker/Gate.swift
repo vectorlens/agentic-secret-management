@@ -6,6 +6,9 @@ public enum Action: String, Codable {
 }
 
 public struct Question {
+    /// The window names every item, so that none hides behind "and 3 more".
+    public static let mostItems = 12
+
     public var caller: Caller
     public var action: Action
     /// Only what no earlier answer covers.
@@ -72,6 +75,9 @@ public final class Gate {
         var open = question
         open.items = left(question.items, holder)
         if open.items.isEmpty { return nil }
+        guard open.items.count <= Question.mostItems else {
+            throw Refusal(reason: .stopped, message: "that is \(open.items.count) items at once, and the person can be asked about \(Question.mostItems) at most. Ask for fewer, only those the task needs")
+        }
         if let denied = synced({ denials[subject] }), denied.timeIntervalSinceNow > -600 { throw refused }
         switch approver.ask(open, until: deadline, cancelled: cancelled) {
         case .allowed(let breadth, let period):

@@ -16,6 +16,7 @@ func drawWindows(into folder: String) {
     for (name, question) in [
         ("one", Question(caller: caller, action: .run, items: [stripe], program: "pytest")),
         ("several", Question(caller: caller, action: .access, items: [stripe, registry])),
+        ("most", Question(caller: caller, action: .access, items: (1...Question.mostItems).map { ItemName(id: "m\($0)", title: "Service number \($0) with a longer name", vault: VaultName(id: "v\($0)", name: "Vault \($0)")) })),
         ("bare", Question(caller: bare, action: .read, items: [stripe])),
     ] {
         draw(ApprovalWindow.window(for: question).0, name)

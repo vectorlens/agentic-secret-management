@@ -8,9 +8,8 @@ public func line(_ text: String, limit: Int) -> String {
     return clean.count > limit ? clean.prefix(limit - 1) + "…" : clean
 }
 
-/// Links can carry tokens and passwords of their own.
-func bareAddress(_ text: String) -> String? {
-    guard var parts = URLComponents(string: text) else { return nil }
-    (parts.query, parts.fragment, parts.user, parts.password) = (nil, nil, nil, nil)
-    return parts.string
+/// Only where an address leads. The rest can be a secret: a token in the path of a webhook, a password before the host.
+func site(ofAddress text: String) -> String? {
+    guard let parts = URLComponents(string: text.contains("://") ? text : "https://" + text), let scheme = parts.scheme, let host = parts.host, !host.isEmpty else { return nil }
+    return "\(scheme)://\(host)" + (parts.port.map { ":\($0)" } ?? "")
 }

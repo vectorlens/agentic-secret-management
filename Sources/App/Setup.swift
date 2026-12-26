@@ -13,8 +13,10 @@ final class Setup: ObservableObject {
     @Published private(set) var isConnecting = false
     @Published private(set) var accountProblem: String?
 
-    /// The agents that are let in and have our tools, by name.
+    /// The agents that are let in, by name.
     @Published private(set) var connected: Set<String> = []
+    /// Those of them whose own settings no longer have our tools.
+    @Published private(set) var withoutTools: Set<String> = []
     @Published private(set) var agentInProgress: String?
     @Published private(set) var agentProblem: (agent: String, text: String)?
 
@@ -73,7 +75,7 @@ final class Setup: ObservableObject {
     func isDone(_ step: Step) -> Bool {
         switch step {
         case .onePassword: hasAccount
-        case .agents: !connected.isEmpty
+        case .agents: !connected.subtracting(withoutTools).isEmpty
         case .chrome: hasChrome
         case .tryIt: wasUsed
         }
@@ -92,7 +94,9 @@ final class Setup: ObservableObject {
     private func look() {
         func set<T: Equatable>(_ path: ReferenceWritableKeyPath<Setup, T>, _ value: T) { if self[keyPath: path] != value { self[keyPath: path] = value } }
         let before = current
-        set(\.connected, Set(Integration.all.filter { access.admits($0.agent) && $0.hasTools }.map(\.agent)))
+        let admitted = Integration.all.filter { access.admits($0.agent) }
+        set(\.connected, Set(admitted.map(\.agent)))
+        set(\.withoutTools, Set(admitted.filter { !$0.hasTools }.map(\.agent)))
         set(\.hasChrome, isChromeConnected())
         if isChromeOpened { set(\.chromeProblem, chromeRefusal()) }
         set(\.wasUsed, journal.entries(since: started).contains { $0.outcome != .stopped })
