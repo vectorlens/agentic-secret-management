@@ -148,7 +148,8 @@ public final class Sites {
     // MARK: Agents
 
     /// Starts what is asked, or waits for it. Answers after `patience` at the latest.
-    func answer(_ request: SiteRequest, _ caller: Caller) throws -> Reply {
+    /// `isAdmitted` is asked again when the task is registered: waiting for the browser gives the person time to disconnect the agent.
+    func answer(_ request: SiteRequest, _ caller: Caller, isAdmitted: () -> Bool = { true }) throws -> Reply {
         let page: SitePage
         let action: Action
         switch request {
@@ -168,7 +169,9 @@ public final class Sites {
             throw SourceError("the browser extension is not connected. Ask the person to open Chrome, or to finish the Chrome step in \(Product.name)'s setup window")
         }
         let task = Task(caller, address, page.reason, link, action)
-        let isAccepted = synced {
+        let isAccepted = try synced {
+            // In the same step as registering, so `endTasks` either finds the task or is seen here.
+            guard isAdmitted() else { throw SourceError("the person disconnected this agent") }
             tasks = tasks.filter { !($0.value.isGone && $0.value.entry.at.timeIntervalSinceNow < -Self.finishedKept) }
             guard tasks.values.count(where: { !$0.isGone }) < Self.mostTasks else { return false }
             tasks[task.id] = task

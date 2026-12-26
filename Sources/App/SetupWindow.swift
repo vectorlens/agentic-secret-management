@@ -174,11 +174,17 @@ private struct StepView: View {
                 }
                 Spacer()
                 if setup.agentInProgress == integration.agent { Waiting(t("A few seconds")) }
+                if setup.withoutTools.contains(integration.agent) {
+                    Button(t("Add again")) { setup.connect(integration) }.disabled(setup.agentInProgress != nil)
+                }
                 if setup.connected.contains(integration.agent) {
                     Button(t("Disconnect")) { setup.disconnect(integration) }.disabled(setup.agentInProgress != nil)
                 } else {
                     MainButton(t("Connect"), isMain: isCurrent && integration.agent == Integration.all[0].agent) { setup.connect(integration) }.disabled(setup.agentInProgress != nil)
                 }
+            }
+            if setup.withoutTools.contains(integration.agent), setup.agentInProgress == nil {
+                Problem(t("%@ may still ask, but its settings no longer have the tools.", integration.title))
             }
             if let problem = setup.agentProblem, problem.agent == integration.agent {
                 Problem(problem.text)

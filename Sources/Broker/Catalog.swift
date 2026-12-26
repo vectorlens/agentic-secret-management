@@ -28,7 +28,7 @@ public final class Catalog {
         let (readable, unreadable) = try contents(vault)
         let found = readable.flatMap { place in
             place.items.filter { item in
-                let text = ([item.title, place.vault.name] + item.websites.map(\.url) + item.tags).joined(separator: "\n")
+                let text = ([item.title, place.vault.name] + item.websites.compactMap { site(ofAddress: $0.url) } + item.tags).joined(separator: "\n")
                 return words.allSatisfy { text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
             }.map { (ItemName(id: $0.id, title: line($0.title, limit: 100), vault: place.vault), $0.category) }
         }

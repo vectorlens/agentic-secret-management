@@ -133,3 +133,5 @@
 "Open a new conversation with your agent and ask for something that needs a key or a password. For example:" = "Otwórz nową rozmowę z agentem i poproś o coś, co wymaga klucza albo hasła. Na przykład:";
 "%@ is not on this Mac. Install it, then come back." = "Na tym Macu nie ma %@. Zainstaluj go i wróć tutaj.";
 "%@ answered: %@" = "Odpowiedź %@: %@";
+"Add again" = "Dodaj ponownie";
+"%@ may still ask, but its settings no longer have the tools." = "%@ nadal może prosić, ale w jego ustawieniach nie ma już narzędzi.";

@@ -42,7 +42,7 @@ enum Tools {
             "inputSchema": [
                 "type": "object",
                 "properties": [
-                    "items": ["type": "array", "items": item, "minItems": 1, "maxItems": 20],
+                    "items": ["type": "array", "items": item, "minItems": 1, "maxItems": 12],
                     "reason": ["type": "string", "description": "What you will use them for, in one short sentence in the person's language. They see it in the window."],
                 ],
                 "required": ["items", "reason"], "additionalProperties": false,

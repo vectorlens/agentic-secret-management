@@ -17,11 +17,16 @@ struct Settings: Codable {
         FileManager.default.contents(atPath: Folder.standard.settings).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) } ?? Settings()
     }
 
+    private static let changing = NSLock()
+
+    /// One at a time: a change made from an older copy could let a disconnected agent in again.
     static func change(_ edit: (inout Settings) -> Void) throws {
+        changing.lock()
+        defer { changing.unlock() }
         var settings = load()
         edit(&settings)
         try settings.save()
     }
 
-    func save() throws { try JSONEncoder().encode(self).write(to: URL(fileURLWithPath: Folder.standard.settings), options: .atomic) }
+    private func save() throws { try JSONEncoder().encode(self).write(to: URL(fileURLWithPath: Folder.standard.settings), options: .atomic) }
 }
