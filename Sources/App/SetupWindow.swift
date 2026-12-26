@@ -114,7 +114,7 @@ private struct StepView: View {
 
     private var summary: String {
         switch step {
-        case .onePassword: isDone ? setup.account : ""
+        case .onePassword: isDone ? setup.accountName : ""
         case .claude: isDone ? t("every project") : ""
         case .chrome: isDone ? "Chrome" : setup.isChromeSkipped ? t("skipped") : t("optional")
         case .tryIt: ""

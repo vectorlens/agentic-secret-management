@@ -50,6 +50,8 @@ final class Setup: ObservableObject {
     }
 
     var hasAccount: Bool { vaults != nil }
+    /// 1Password also takes an account's ID, which says nothing to a person.
+    var accountName: String { account.wholeMatch(of: /[A-Z0-9]{26}/) == nil ? account : t("connected") }
 
     func isDone(_ step: Step) -> Bool {
         switch step {
