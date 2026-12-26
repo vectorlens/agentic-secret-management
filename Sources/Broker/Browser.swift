@@ -29,7 +29,9 @@ public final class BrowserPort {
         try acceptConnections(at: path) { [self] connection in
             defer { close(connection) }
             guard let peer = Peer(of: connection) else { return }
-            if let problem = mayEnter(peer.pid, peer.codeHash) { return log.error("turned away: \(problem, privacy: .public)") }
+            let problem = mayEnter(peer.pid, peer.codeHash)
+            sites.turnedAway(problem)
+            if let problem { return log.error("turned away: \(problem, privacy: .public)") }
             serve(connection)
         }
     }
@@ -38,6 +40,7 @@ public final class BrowserPort {
         Wire.setTimeout(connection, seconds: 5)
         guard let hello = try? Wire.receive(JSON.self, from: connection, limit: Self.largestFrame), hello["type"] == "hello" else { return }
         let link = Link(connection)
+        defer { link.end() }
         guard hello["protocol"] == 1 else { return link.send(["type": "refused", "reason": "version"]) }
         if let extensionVersion, let version = hello["version"]?.string, version != extensionVersion, lock.withLock({ defer { reloaded = true }; return !reloaded }) {
             // Tasks wait for the new version, which connects by itself.
@@ -62,10 +65,15 @@ public final class BrowserPort {
     private final class Link: SiteLink {
         private let connection: Int32
         private let lock = NSLock()
+        private var isOver = false
         init(_ connection: Int32) { self.connection = connection }
+
+        /// Before the connection is closed: its number then goes to the next file, which a late answer must not reach.
+        func end() { lock.withLock { isOver = true } }
 
         func send(_ message: JSON) {
             lock.withLock {
+                guard !isOver else { return }
                 // Ends the reading side too, which ends the tasks.
                 if (try? Wire.send(message, to: connection)) == nil { shutdown(connection, SHUT_RDWR) }
             }
@@ -101,8 +109,22 @@ public struct Browser {
         try data.write(to: URL(fileURLWithPath: path), options: .atomic)
     }
 
-    /// Any program can start a genuine browser with its own copy of the extension; these are the ways to do it.
-    private static let suspicious = ["--user-data-dir", "--load-extension", "--disable-extensions-except", "--remote-debugging-", "--extensions-on-chrome-urls"]
+    /// Any program can start a genuine browser that writes down its traffic, trusts any server or can be steered from
+    /// outside. There are too many such switches to name, so only those that Chrome gives itself are fine.
+    private static let harmless: Set = [
+        "restart", "restore-last-session", "no-startup-window", "hide-crash-restore-bubble", "no-first-run", "no-default-browser-check", "new-window",
+        "profile-directory", "origin-trial-disabled-features", "enable-features", "disable-features", "flag-switches-begin", "flag-switches-end",
+        "variations-seed-version", "enable-crashpad", "relauncher",
+    ]
+
+    /// The first switch that is not one of those. Chrome takes them with one dash as well.
+    static func suspiciousSwitch(in arguments: [String]) -> String? {
+        arguments.first { argument in
+            guard argument.hasPrefix("-") else { return false }
+            let name = argument.drop { $0 == "-" }.prefix { $0 != "=" }
+            return !harmless.contains(String(name)) && !name.hasPrefix("psn_")
+        }
+    }
 
     /// Lets in only our own relay, started by this browser for our extension.
     public func doorman(relay: Data, extensionID: String) -> BrowserPort.Doorman {
@@ -111,7 +133,10 @@ public struct Browser {
             guard let info = information(pid), let parent = ProcessName(pid_t(info.pbi_ppid)), let child = ProcessName(pid) else { return "the browser is gone" }
             guard parent.started <= child.started, isSigned(parent.pid, requirement) else { return "not started by \(name)" }
             let arguments = arguments(of: parent.pid)
-            if let flag = arguments.first(where: { argument in Self.suspicious.contains { argument.hasPrefix($0) } }) { return "\(name) runs with \(flag)" }
+            guard !arguments.isEmpty else { return "it is not known how \(name) was started" }
+            if let found = Self.suspiciousSwitch(in: Array(arguments.dropFirst())) {
+                return "\(name) was started with \(line(found, limit: 60)). Quit it and open it the usual way"
+            }
             guard Broker.arguments(of: pid).dropFirst().first == "chrome-extension://\(extensionID)/" else { return "started for another extension" }
             // Its number may have been given to another process while it was being checked.
             return information(pid)?.pbi_ppid == info.pbi_ppid && parent.isRunning ? nil : "the browser is gone"

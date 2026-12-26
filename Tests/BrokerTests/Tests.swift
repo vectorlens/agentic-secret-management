@@ -263,6 +263,7 @@ func question(_ items: ItemName..., from who: Caller = caller) -> Question { Que
     @Test func namesTheAccountTheCodeIsFor() {
         #expect(account(inSetupAddress: "otpauth://totp/Shop%3Ame%40example.com?secret=A") == "me@example.com")
         #expect(account(inSetupAddress: "otpauth://totp/Shop:me?secret=A") == "me")
-        #expect(account(inSetupAddress: "otpauth://totp/Shop?secret=A") == nil)
+        #expect(account(inSetupAddress: "otpauth://totp/octocat?secret=A&issuer=Shop") == "octocat")
+        #expect(account(inSetupAddress: "otpauth://totp/Shop?secret=A&issuer=Shop") == nil)
     }
 }

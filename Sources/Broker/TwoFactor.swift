@@ -19,9 +19,12 @@ private func setupSecret(_ candidate: String) -> String? {
     return secret.wholeMatch(of: /[A-Z2-7]{16,128}/) == nil ? nil : secret
 }
 
-/// Whom the site made the secret for: "octocat" in "otpauth://totp/GitHub:octocat?...". Nil when it does not say.
+/// Whom the site made the secret for: "octocat" in "otpauth://totp/GitHub:octocat?..." and in "otpauth://totp/octocat?...". Nil when it does not say.
 func account(inSetupAddress address: String) -> String? {
-    guard let label = URLComponents(string: address)?.path.dropFirst(), let colon = label.firstIndex(of: ":") else { return nil }
-    let account = line(String(label[label.index(after: colon)...]), limit: 200)
-    return account.isEmpty ? nil : account
+    guard let parts = URLComponents(string: address) else { return nil }
+    let label = parts.path.dropFirst()
+    // Without a colon the label is the account, or only the site's name.
+    let account = line(label.firstIndex(of: ":").map { String(label[label.index(after: $0)...]) } ?? String(label), limit: 200)
+    let issuer = parts.queryItems?.first { $0.name == "issuer" }?.value ?? ""
+    return account.isEmpty || account.lowercased() == issuer.lowercased() ? nil : account
 }

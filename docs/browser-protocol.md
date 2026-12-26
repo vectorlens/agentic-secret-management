@@ -90,6 +90,8 @@ type Outcome =
 
 - `refused` is followed by the end of the connection. `version`: the app and the extension speak different versions of this protocol. `busy`: another browser profile is connected. The extension tells the person which, in their language, and tries again every minute.
 - `reload` comes right after the app's `hello` when the files on disk are a newer version of the extension, at most once per version. The extension reloads itself as soon as no task is running.
+- Without a `prefix` the person picks the key even when only one shows up, and may say that it is not the one: the first may be the key's ID.
+- In `twoFactor`, only what shows up after the code was sent counts as recovery codes, and a page that offers the set-up again means that the code was refused.
 - `recoveryCodes` as a mode saves the recovery codes of an account that already has two-factor sign-in on.
 - `start` is sent only after the person approved, and for `signup` only after the new password is saved.
 - `finished` is sent exactly once per task. After it, the app gives that task no more secrets.

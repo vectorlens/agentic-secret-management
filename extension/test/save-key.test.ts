@@ -34,6 +34,17 @@ describe("saving a key", { concurrency: 5 }, () => {
     assert.deepEqual(captured?.values, [API_KEY, "client-id-9876543210abc"]);
   }));
 
+  test("without a prefix the person can say that it is not the key, and gets to the right one", withSite(async (site) => {
+    const { outcome, saved, requests } = save(`${site.origin}/keys/id-first`, { prefix: null }, {
+      instead: (request) => (request.type === "captured" && !request.values.includes(API_KEY) ? { ok: false, declined: true, message: "Not this" } : undefined),
+    });
+    await until(() => requests.some(({ type }) => type === "captured"), "the first question");
+    const window = await shared.browser.window(`${site.origin}/keys/id-first`);
+    await window.click("text=Pokaż");
+    assert.equal((await outcome).status, "submitted");
+    assert.deepEqual(saved, [{ key: API_KEY, asked: true }]);
+  }));
+
   test("sends at most twenty values and none that is too long", withSite(async (site) => {
     const { outcome, requests } = save(`${site.origin}/keys/many`);
     assert.equal((await outcome).status, "submitted");

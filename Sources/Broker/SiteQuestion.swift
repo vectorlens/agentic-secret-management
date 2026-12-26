@@ -14,6 +14,8 @@ public struct SiteQuestion {
         case clicks([String])
         case newField(String)
         case overwrites(String)
+        /// Saved if the page shows it, in place of what is there.
+        case alsoSaves(String)
         case item(String)
         /// The page belongs to an account by this name, which may not be the chosen one.
         case otherAccount(String)

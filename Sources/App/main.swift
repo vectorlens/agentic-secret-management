@@ -68,7 +68,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
 
     private func openSetup() {
         if let setup { return setup.show() }
-        let steps = Setup(journal: journal, isChromeConnected: { [weak self] in self?.core?.sites.isConnected ?? false }) { [weak self] in self?.use($0, $1) }
+        let steps = Setup(journal: journal, isChromeConnected: { [weak self] in self?.core?.sites.isConnected ?? false }, chromeRefusal: { [weak self] in self?.core?.sites.problem }) { [weak self] in self?.use($0, $1) }
         if core != nil { steps.accountWorks() }
         let window = SetupWindow(steps) { [weak self] in self?.setup = nil }
         setup = window

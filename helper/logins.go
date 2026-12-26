@@ -17,6 +17,7 @@ const (
 	confirmedCode   = "one-time password"
 	unconfirmedCode = "one-time password (unconfirmed)"
 	newSection      = "keychaperone"
+	earlierCode     = "earlier two-factor secret"
 )
 
 func (o *onePassword) get(ctx context.Context, vault, id string) (onepassword.Item, error) {
@@ -30,6 +31,9 @@ func (o *onePassword) change(ctx context.Context, vault, id string, edit func(*o
 	return call(ctx, o, func(c *onepassword.Client) (onepassword.Item, error) {
 		item, err := c.Items().Get(ctx, vault, id)
 		if err != nil {
+			return item, err
+		}
+		if err := refuseIfLossy(item); err != nil {
 			return item, err
 		}
 		if err := edit(&item); err != nil {
@@ -190,6 +194,12 @@ func putCode(item *onepassword.Item, address string) (string, error) {
 	for _, field := range item.Fields {
 		if field.FieldType == onepassword.ItemFieldTypeTOTP && field.Title != unconfirmedCode {
 			return "", errors.New("the item already has a working two-factor code")
+		}
+	}
+	// The site may have accepted the earlier secret after all, and then this is its only copy.
+	for _, field := range item.Fields {
+		if field.FieldType == onepassword.ItemFieldTypeTOTP {
+			addField(item, onepassword.ItemField{Title: earlierCode, FieldType: onepassword.ItemFieldTypeConcealed, Value: field.Value})
 		}
 	}
 	item.Fields = slices.DeleteFunc(item.Fields, func(f onepassword.ItemField) bool { return f.FieldType == onepassword.ItemFieldTypeTOTP })

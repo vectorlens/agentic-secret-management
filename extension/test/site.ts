@@ -67,12 +67,19 @@ const PAGES: Record<string, string> = {
   "/keys/created": keys(`<p>${API_KEY}</p>`),
   "/keys/twins": keys(`<button type="button" onclick="reveal('A')">Create Token</button><button type="button" onclick="reveal('B')">Create Token</button>`),
   "/keys/pair": keys(`<button type="button" onclick="reveal('${API_KEY} client-id-9876543210abc')">Create Token</button>`),
+  "/keys/id-first": keys(`<button type="button" onclick="reveal('AKIAIOSFODNN7EXAMPLE'); later.hidden = false">Create Token</button>
+    <button type="button" id="later" hidden onclick="reveal('AKIAIOSFODNN7EXAMPLE ${API_KEY}')">Pokaż</button>`),
   "/keys/short": keys(`<button type="button" onclick="reveal('${API_KEY.slice(0, 20)}…${API_KEY.slice(-3)}')">Create Token</button>`),
   "/keys/many": keys(`<button type="button" onclick="reveal('demo|${"x1".repeat(5_000)} ${MANY_KEYS.join(" ")}')">Create Token</button>`),
   "/2fa/many": layout(`<ul>${MANY_CODES.map((code) => `<li>${code}</li>`).join("")}</ul>`),
   "/2fa": twoFactor(QR_SVG),
   "/2fa/picture": twoFactor(`<img src="/qr.svg" width="180" height="180">`),
   "/2fa/manual": twoFactor(`<p>Klucz: <code>${MANUAL}</code></p>`),
+  "/2fa/orders": layout(`<table>${Array.from({ length: 6 }, (_, index) => `<tr><td>ord-1023${index}</td></tr>`).join("")}</table>
+    <a href="/2fa/orders/setup">Włącz 2FA</a>`),
+  "/2fa/orders/setup": layout(`${QR_SVG}<table>${Array.from({ length: 6 }, (_, index) => `<tr><td>ord-1023${index}</td></tr>`).join("")}</table>
+    <form method="post" action="/2fa/confirm"><input type="hidden" name="next" value="/2fa/codes">
+    <label>Kod z aplikacji <input name="code" inputmode="numeric"></label><button>Potwierdź</button></form>`),
   "/2fa/none": twoFactor(`<p>Zeskanuj kod w aplikacji mobilnej.</p>`),
   "/2fa/guided": twoFactor(QR_SVG, "/2fa/accepted"),
   "/2fa/accepted": layout(`<p id="step">Kod przyjęty</p><button type="button" onclick="this.remove(); codes.hidden = false">Kontynuuj</button>

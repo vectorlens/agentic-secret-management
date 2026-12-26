@@ -65,6 +65,16 @@ enum BrowserFiles {
         try FileManager.default.moveItem(atPath: new, toPath: folder.browserExtension)
     }
 
+    /// Whether other programs may run scripts in Chrome's pages, the window with the password among them.
+    static var letsScriptsIn: Bool {
+        let chrome = NSHomeDirectory() + "/Library/Application Support/Google/Chrome"
+        let profiles = (try? FileManager.default.contentsOfDirectory(atPath: chrome)) ?? []
+        return profiles.contains { profile in
+            let read = FileManager.default.contents(atPath: "\(chrome)/\(profile)/Preferences").flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+            return (read?["browser"] as? [String: Any])?["allow_javascript_apple_events"] as? Bool == true
+        }
+    }
+
     private static func version(in folder: String) -> String? {
         let manifest = FileManager.default.contents(atPath: folder + "/manifest.json").flatMap { try? JSONDecoder().decode(JSON.self, from: $0) }
         return manifest?["version"]?.string
