@@ -23,13 +23,13 @@ const createPasswordConfirmation = (window: OwnWindow, askSecret: AskSecret) => 
   return async (main: Frame): Promise<boolean> => {
     if (given) return false;
     const submitsTo = await window.run(main, () =>
-      globalThis.keychaperone!.onlyAsksPassword() ? globalThis.keychaperone!.loginFields().submitsTo : null,
+      globalThis.agenticSecrets!.onlyAsksPassword() ? globalThis.agenticSecrets!.loginFields().submitsTo : null,
     );
     if (submitsTo === null) return false;
     given = true;
     const answer = await askSecret("password", main.origin, submitsTo);
     if (answer.status !== "value") return false;
-    return (await window.run(main, (password) => globalThis.keychaperone!.fillLogin({ password }), answer.value)) ?? false;
+    return (await window.run(main, (password) => globalThis.agenticSecrets!.fillLogin({ password }), answer.value)) ?? false;
   };
 };
 
@@ -77,7 +77,7 @@ export const enableTwoFactor = async (
     if (await findSetup(window, frames, true)) return true;
     const label = opener;
     if (label === undefined) return false;
-    const seen = await Promise.all(frames.map((frame) => window.run(frame, (name) => globalThis.keychaperone!.canClick(name), label)));
+    const seen = await Promise.all(frames.map((frame) => window.run(frame, (name) => globalThis.agenticSecrets!.canClick(name), label)));
     return seen.some((result) => result !== null && result !== "missing");
   };
   const askPerson = async (): Promise<void> => {
@@ -95,7 +95,7 @@ export const enableTwoFactor = async (
     const file = await codesFile.stop();
     if (finishedAt === null) {
       return unfinished(
-        `Code accepted, recovery codes ${codesSaved ? "saved" : "NOT saved"}, last button not pressed by Keychaperone` +
+        `Code accepted, recovery codes ${codesSaved ? "saved" : "NOT saved"}, last button not pressed by Agentic Secret Management` +
           (file === "left" ? ", a file with the codes is still in Downloads" : ""),
       );
     }
@@ -178,12 +178,12 @@ export const enableTwoFactor = async (
       if ((Date.now() / 1000) % CODE_PERIOD_S > LATE_IN_PERIOD_S) continue;
       const answer = await app.askSecret("otp", field.frame.origin, field.submitsTo);
       if (answer.status !== "value") {
-        const reason = answer.status === "failed" ? answer.message : "Keychaperone could not give a code to this page";
+        const reason = answer.status === "failed" ? answer.message : "Agentic Secret Management could not give a code to this page";
         return leaveOpen(unfinished(reason));
       }
       codeSent = true;
       progressAt = Date.now();
-      if (!(await window.run(field.frame, (otp) => globalThis.keychaperone!.fillLogin({ otp }), answer.value))) {
+      if (!(await window.run(field.frame, (otp) => globalThis.agenticSecrets!.fillLogin({ otp }), answer.value))) {
         await askPerson();
       }
       continue;
@@ -277,7 +277,7 @@ const findSetup = async (
   started: boolean,
 ): Promise<{ frame: Frame; candidates: string[] } | null> => {
   for (const frame of frames) {
-    const setup = await window.run(frame, () => globalThis.keychaperone!.twoFactorSetup());
+    const setup = await window.run(frame, () => globalThis.agenticSecrets!.twoFactorSetup());
     // A typed-out secret is only a guess, so it counts once the set-up has been opened.
     const candidates = setup?.links.length ? setup.links : started ? (setup?.manual ?? []) : [];
     if (candidates.length > 0) return { frame, candidates };
@@ -287,7 +287,7 @@ const findSetup = async (
 
 const recoveryCodes = async (window: OwnWindow, frames: Frame[]): Promise<{ frame: Frame; code: string }[]> => {
   for (const frame of frames) {
-    const codes = await window.run(frame, () => globalThis.keychaperone!.recoveryCodes());
+    const codes = await window.run(frame, () => globalThis.agenticSecrets!.recoveryCodes());
     if (codes?.length) return codes.map((code) => ({ frame, code }));
   }
   return [];
@@ -295,7 +295,7 @@ const recoveryCodes = async (window: OwnWindow, frames: Frame[]): Promise<{ fram
 
 const findCodeField = async (window: OwnWindow, frames: Frame[]): Promise<{ frame: Frame; submitsTo: string } | null> => {
   for (const frame of frames) {
-    const fields = await window.run(frame, () => globalThis.keychaperone!.loginFields());
+    const fields = await window.run(frame, () => globalThis.agenticSecrets!.loginFields());
     if (fields?.otp) return { frame, submitsTo: fields.codeSubmitsTo };
   }
   return null;

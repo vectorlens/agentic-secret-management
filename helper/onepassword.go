@@ -28,7 +28,7 @@ func (o *onePassword) connected(ctx context.Context, instead *onepassword.Client
 	}
 	client, err := onepassword.NewClient(ctx,
 		onepassword.WithDesktopAppIntegration(o.account),
-		onepassword.WithIntegrationInfo("Keychaperone", version))
+		onepassword.WithIntegrationInfo("Agentic Secret Management", version))
 	if err != nil {
 		return nil, err
 	}

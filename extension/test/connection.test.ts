@@ -46,8 +46,8 @@ describe("the connection to the app", { concurrency: true }, () => {
   ));
 
   for (const [reason, title] of [
-    ["version", "Keychaperone is not working. The app and this extension are different versions, so update both."],
-    ["busy", "Keychaperone is not working here. It is connected to another browser profile."],
+    ["version", "Agentic Secret Management is not working. The app and this extension are different versions, so update both."],
+    ["busy", "Agentic Secret Management is not working here. It is connected to another browser profile."],
   ] as const) {
     test(`says why the app refused it (${reason}) and tries again`, withApp(
       (_, time) => [time === 1 ? { type: "refused", reason } : HELLO],
@@ -57,7 +57,7 @@ describe("the connection to the app", { concurrency: true }, () => {
         assert.ok(app.connections[0]!.socket.destroyed);
         assert.equal((await browser.alarm())?.periodInMinutes, 1);
         await browser.ringAlarm();
-        await until(async () => (await browser.title()) === "Keychaperone is working", "the next attempt");
+        await until(async () => (await browser.title()) === "Agentic Secret Management is working", "the next attempt");
       },
     ));
   }
@@ -86,7 +86,7 @@ describe("the connection to the app", { concurrency: true }, () => {
     const sites = [site.origin];
     const startedAt = Date.now();
     const giveUp = async (run: ReturnType<FakeApp["run"]>, afterMs: number): Promise<void> => {
-      assert.deepEqual(await run.outcome, { status: "failed", message: "Keychaperone did not answer in time" });
+      assert.deepEqual(await run.outcome, { status: "failed", message: "Agentic Secret Management did not answer in time" });
       const took = Date.now() - startedAt;
       assert.ok(took >= afterMs && took < afterMs + 8_000, `gave up after ${took} ms`);
       const asked = run.requests.length;
@@ -153,8 +153,8 @@ describe("the connection to the app", { concurrency: true }, () => {
   ));
 
   for (const [language, notRunning, connected] of [
-    ["en", "Keychaperone is not running on this Mac. Open the app, then click here.", "Keychaperone is working"],
-    ["pl", "Keychaperone nie jest uruchomiony na tym Macu. Otwórz aplikację, a potem kliknij tutaj.", "Keychaperone działa"],
+    ["en", "Agentic Secret Management is not running on this Mac. Open the app, then click here.", "Agentic Secret Management is working"],
+    ["pl", "Agentic Secret Management nie jest uruchomiony na tym Macu. Otwórz aplikację, a potem kliknij tutaj.", "Agentic Secret Management działa"],
   ] as const) {
     test(`says in each language (${language}) whether the app is running, and tries every minute`, async () => {
       const { home, socket, remove } = newHome();

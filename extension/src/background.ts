@@ -3,7 +3,7 @@ import { saveKey } from "./save-window.ts";
 import { logIn, signUp } from "./sign-in-window.ts";
 import { enableTwoFactor, saveRecoveryCodes } from "./two-factor-window.ts";
 
-const HOST = "dev.keychaperone";
+const HOST = "ai.vectorlens.agenticsecretmanagement";
 const RECONNECT_ALARM = "reconnect";
 
 let connected = false;

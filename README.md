@@ -1,17 +1,17 @@
-# Keychaperone
+# Agentic Secret Management
 
 Use 1Password with Claude Code and Codex without showing them your passwords and API keys. When an agent needs a secret, a window on your Mac says which conversation asks, for what and why. You approve with Touch ID, and the secret goes to the command, not to the conversation.
 
-Keychaperone is a macOS app with an MCP server, a command and a Chrome extension. It sends nothing anywhere: no account, no cloud, no telemetry. [Product page](https://vectorlens.ai/en/keychaperone/)
+It is a macOS app with an MCP server, a command and a Chrome extension. It sends nothing anywhere: no account, no cloud, no telemetry. [Product page](https://vectorlens.ai/en/agentic-secret-management/)
 
 ## What an agent can do
 
-Agents use it through [MCP](#the-mcp-server) or as a command, which is in the app at `Contents/Helpers/keychaperone`:
+Agents use it through [MCP](#the-mcp-server) or as a command, which is in the app at `Contents/Helpers/agentic-secret-management`:
 
 ```sh
-keychaperone search stripe                      # names only, no approval
-keychaperone show "op://Development/Stripe key" # fields without values, no approval
-keychaperone run --secret KEY="op://Development/Stripe key/credential" -- ./deploy.sh
+agentic-secret-management search stripe                      # names only, no approval
+agentic-secret-management show "op://Development/Stripe key" # fields without values, no approval
+agentic-secret-management run --secret KEY="op://Development/Stripe key/credential" -- ./deploy.sh
 ```
 
 With the Chrome extension, an agent can also ask to be signed in to a website, to create an account, to save a new API key or to turn on two-factor codes. The password is typed in a window outside the agent's reach, and only on the site saved in 1Password.
@@ -23,7 +23,7 @@ How it protects your secrets: [SECURITY.md](SECURITY.md).
 ## Installing
 
 ```sh
-curl -fsSL https://vectorlens.ai/keychaperone/install.sh | sh
+curl -fsSL https://vectorlens.ai/agentic-secret-management/install.sh | sh
 ```
 
 It puts the app in Applications, without an administrator password, and opens a setup window with four steps:
@@ -39,11 +39,11 @@ Only connected agents are answered. The app knows them by the signature of Anthr
 
 To make Claude prefer it to other ways of reading 1Password, add a line to `~/.claude/CLAUDE.md`:
 
-> Get secrets from 1Password and sign in to websites through the `keychaperone` MCP tools. Ask for access to all items at once, and run the command the answer gives. If I refuse, do not retry.
+> Get secrets from 1Password and sign in to websites through the `agentic-secret-management` MCP tools. Ask for access to all items at once, and run the command the answer gives. If I refuse, do not retry.
 
 **Updating:** run the same command again, then start new agent sessions: the app refuses the command of another version. The app never updates itself.
 
-**Removing:** disconnect the agents in the setup window, remove the extension in Chrome, quit the app and move it to the Trash. Its settings and journal are in `~/Library/Application Support/Keychaperone`. Chrome's note about it is `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/dev.keychaperone.json`.
+**Removing:** disconnect the agents in the setup window, remove the extension in Chrome, quit the app and move it to the Trash. Its settings and journal are in `~/Library/Application Support/Agentic Secret Management`. Chrome's note about it is `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/ai.vectorlens.agenticsecretmanagement.json`.
 
 ## The MCP server
 
@@ -57,16 +57,16 @@ To make Claude prefer it to other ways of reading 1Password, add a line to `~/.c
 | `enable_two_factor`, `save_recovery_codes` | Saves two-factor codes in 1Password | yes |
 | `confirm_account`, `wait` | Finish or wait for one of the above | no |
 
-No tool returns a secret. After you agree, the agent runs its command with `keychaperone run`, which puts the secret in that command's environment and hides it in the output.
+No tool returns a secret. After you agree, the agent runs its command with `agentic-secret-management run`, which puts the secret in that command's environment and hides it in the output.
 
-- An agent that runs commands in a sandbox has to run `keychaperone run` outside it, or be allowed to connect to `~/Library/Application Support/Keychaperone/socket`. Codex blocks this by default.
+- An agent that runs commands in a sandbox has to run `agentic-secret-management run` outside it, or be allowed to connect to `~/Library/Application Support/Agentic Secret Management/socket`. Codex blocks this by default.
 - Consent "until the session ends" belongs to the agent's process. Apps that keep several conversations in one process share it between them.
 
 ## Developing
 
 ```sh
 scripts/test.sh     # all tests, without 1Password
-scripts/build.sh    # build/Keychaperone.app
+scripts/build.sh    # build/Agentic Secret Management.app
 scripts/release.sh  # build/release: the app for all Macs and its install script
 ```
 

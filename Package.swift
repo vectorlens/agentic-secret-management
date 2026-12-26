@@ -4,7 +4,7 @@ import PackageDescription
 let settings: [SwiftSetting] = [.enableUpcomingFeature("BareSlashRegexLiterals")]
 
 let package = Package(
-    name: "keychaperone",
+    name: "agentic-secret-management",
     platforms: [.macOS(.v14)],
     targets: [
         // What the command line and the app agree on.

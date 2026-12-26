@@ -55,7 +55,7 @@ class EndToEnd(unittest.TestCase):
         while not os.path.exists(self.folder + "/socket"):
             self.assertLess(time.time(), end, "the app did not start")
             time.sleep(0.02)
-        self.env = {**os.environ, "CHAPERONE_TEST_FOLDER": self.folder}
+        self.env = {**os.environ, "SECRETS_TEST_FOLDER": self.folder}
 
     def put(self, name, text):
         Path(self.folder, name).write_text(text)
@@ -129,7 +129,7 @@ class EndToEnd(unittest.TestCase):
         import socket
         with socket.socket(socket.AF_UNIX) as stranger:
             stranger.connect(self.folder + "/socket")
-            self.assertIn(b"not the keychaperone", stranger.recv(4096))
+            self.assertIn(b"not the agentic-secret-management", stranger.recv(4096))
 
     def test_a_stranger_gets_nothing_not_even_names(self):
         self.put("answer", "session")
@@ -262,7 +262,7 @@ class EndToEnd(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir="/tmp") as empty:
             for settings, reason in ((None, "not set up yet"), ("{}", "not set up yet"), ('{"account":"Acme"}', "is not running")):
                 if settings: Path(empty, "settings.json").write_text(settings)
-                done = subprocess.run([CLI, "search", "x"], env={**self.env, "CHAPERONE_TEST_FOLDER": empty}, capture_output=True, text=True, timeout=30)
+                done = subprocess.run([CLI, "search", "x"], env={**self.env, "SECRETS_TEST_FOLDER": empty}, capture_output=True, text=True, timeout=30)
                 self.assertIn(reason, done.stderr)
 
     def test_mcp_ends_with_its_client(self):

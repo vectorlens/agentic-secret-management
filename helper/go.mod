@@ -1,4 +1,4 @@
-module github.com/vectorlens/keychaperone/helper
+module github.com/vectorlens/agentic-secret-management/helper
 
 go 1.27.5
 

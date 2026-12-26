@@ -44,7 +44,7 @@ export const openOwnWindow = async (url: string, focused: boolean, ended: AbortS
   const focus = () => chrome.windows.update(windowId, { focused: true }).catch(() => undefined);
   const close = async (): Promise<void> => {
     if (ended.aborted && kept) return;
-    for (const frame of await frames().catch(() => [])) await inject(frame, () => globalThis.keychaperone!.clearSecrets());
+    for (const frame of await frames().catch(() => [])) await inject(frame, () => globalThis.agenticSecrets!.clearSecrets());
     await chrome.windows.remove(windowId).catch(() => undefined);
   };
   ended.addEventListener("abort", () => void (kept ? focus() : close()), { once: true });

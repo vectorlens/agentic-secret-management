@@ -98,7 +98,7 @@ final class Integration {
         // Node, which some copies of these programs need, is often in one of these.
         process.environment = ProcessInfo.processInfo.environment.merging(["PATH": "\(home)/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"]) { $1 }
         // Not a pipe: something the person's shell starts in the background would keep it open.
-        let path = "\(NSTemporaryDirectory())keychaperone-\(UUID().uuidString)"
+        let path = "\(NSTemporaryDirectory())agentic-secret-management-\(UUID().uuidString)"
         FileManager.default.createFile(atPath: path, contents: nil, attributes: [.posixPermissions: 0o600])
         defer { try? FileManager.default.removeItem(atPath: path) }
         guard let output = FileHandle(forWritingAtPath: path) else { return (-1, "") }

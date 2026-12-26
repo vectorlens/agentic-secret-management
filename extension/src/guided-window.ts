@@ -58,7 +58,7 @@ export const createPresser = (window: OwnWindow, labels: readonly string[], befo
       if (next === undefined) return "none_left";
       const matching: { frame: Frame; result: string }[] = [];
       for (const frame of frames) {
-        const result = await window.run(frame, (label) => globalThis.keychaperone!.canClick(label), next);
+        const result = await window.run(frame, (label) => globalThis.agenticSecrets!.canClick(label), next);
         if (result !== null && result !== "missing") matching.push({ frame, result });
       }
       const [only] = matching;
@@ -72,7 +72,7 @@ export const createPresser = (window: OwnWindow, labels: readonly string[], befo
       sightings = 0;
       waitingSince = Date.now();
       beforePress(only.frame.origin);
-      await window.run(only.frame, (label) => globalThis.keychaperone!.click(label), next);
+      await window.run(only.frame, (label) => globalThis.agenticSecrets!.click(label), next);
       return "pressed";
     },
   };
