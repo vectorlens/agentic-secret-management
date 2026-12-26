@@ -2,7 +2,7 @@
 
 A macOS app that lets AI agents use your passwords and API keys without seeing them. You approve each use with Touch ID and can check later which agent used what.
 
-Early development. There is no release yet, so you build it from source.
+Install it from [vectorlens.ai/keychaperone](https://vectorlens.ai/en/keychaperone/).
 
 ## What an agent can do
 
@@ -14,44 +14,36 @@ keychaperone show "op://Development/Stripe key" # fields without values, no appr
 keychaperone run --secret KEY="op://Development/Stripe key/credential" -- ./deploy.sh
 ```
 
+With the Chrome extension, an agent can also ask to be signed in to a website, to create an account, to save a new API key or to turn on two-factor codes. The password is typed in a window the agent cannot see, and only on the site saved in 1Password.
+
 You approve an item, its vault or everything, once, for a while or until the agent's session ends. Consents live in memory only.
 
 It protects against secrets landing in conversations and against uses you did not expect. It cannot stop a program you approved from passing a secret on, or other software on your Mac that can already change your files.
 
 ## Installing
 
-Needs macOS 14 or newer, the 1Password app, Go, and Swift 6 from Apple's Command Line Tools (`xcode-select --install`).
+```sh
+curl -fsSL https://vectorlens.ai/keychaperone/install.sh | sh
+```
 
-1. **Let apps use 1Password.** In 1Password, turn on Settings > Developer > Integrate with 1Password SDKs.
-2. **Build the app and put it in Applications:**
+It puts the app in Applications, without an administrator password, and opens a setup window with four steps:
 
-   ```sh
-   git clone https://github.com/vectorlens/keychaperone.git
-   cd keychaperone
-   scripts/build.sh
-   ditto build/Keychaperone.app /Applications/Keychaperone.app
-   open /Applications/Keychaperone.app
-   ```
+1. **1Password:** turn on Settings > Developer > Integrate with 1Password SDKs and type your account's name.
+2. **Claude Code:** one button adds Keychaperone to all your projects, in the terminal and in the desktop app. Conversations that are already open do not see it. Chats on claude.ai cannot use it, since they run no commands on your Mac.
+3. **Chrome,** if agents should sign in to websites: turn on Developer mode on Chrome's page of extensions and drag the icon there. Developer mode has to stay on.
+4. **First use:** requests to paste into a conversation.
 
-   A key appears in the menu bar; there is no Dock icon. Type the name of your 1Password account when the app asks for it. Its menu can also start it when you log in.
-3. **Connect Claude Code,** for all your projects:
+Needs macOS 14 or newer and the 1Password app. The setup window opens again from the key in the menu bar.
 
-   ```sh
-   claude mcp add --scope user keychaperone -- /Applications/Keychaperone.app/Contents/Helpers/keychaperone mcp
-   ```
-
-   This covers Claude Code in the terminal and in the desktop app. Chats on claude.ai cannot use it, since they run no commands on your Mac.
-4. **Check it.** `claude mcp get keychaperone` says Connected. Then open a new session, since open ones do not see the tools yet, and ask: "Find my Stripe key in 1Password with Keychaperone". 1Password asks once to let Keychaperone in.
-
-To connect Codex as well: `codex mcp add keychaperone -- /Applications/Keychaperone.app/Contents/Helpers/keychaperone mcp`
+To connect Codex: `codex mcp add keychaperone -- /Applications/Keychaperone.app/Contents/Helpers/keychaperone mcp`
 
 To make Claude prefer it to other ways of reading 1Password, add a line to `~/.claude/CLAUDE.md`:
 
-> Get secrets from 1Password through the `keychaperone` MCP tools. Find the items, ask for access to all of them at once, and run the command the answer gives. If I refuse, do not retry.
+> Get secrets from 1Password and sign in to websites through the `keychaperone` MCP tools. Ask for access to all items at once, and run the command the answer gives. If I refuse, do not retry.
 
-**Updating:** quit Keychaperone from its menu, move the old app to the Trash, run `git pull` and repeat step 2 from `scripts/build.sh`. Then start new agent sessions: the app refuses the command of another build.
+**Updating:** run the same command again, then start new agent sessions: the app refuses the command of another version. The app never updates itself.
 
-**Removing:** `claude mcp remove --scope user keychaperone`, quit the app and move it to the Trash. Its settings and journal are in `~/Library/Application Support/Keychaperone`.
+**Removing:** `claude mcp remove --scope user keychaperone`, remove the extension in Chrome, quit the app and move it to the Trash. Its settings and journal are in `~/Library/Application Support/Keychaperone`. Chrome's note about it is `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/dev.keychaperone.json`.
 
 ## The MCP server
 
@@ -60,6 +52,10 @@ To make Claude prefer it to other ways of reading 1Password, add a line to `~/.c
 | `search_items` | Finds items by title, vault, website or tag | no |
 | `show_item` | Lists an item's fields, without values | no |
 | `request_access` | Asks to use one or more items, with a reason you see in the window | yes |
+| `login`, `create_account` | Signs in or signs up on a website, in Chrome | yes |
+| `save_secret` | Creates an API key on a website and saves it in 1Password | yes |
+| `enable_two_factor`, `save_recovery_codes` | Saves two-factor codes in 1Password | yes |
+| `confirm_account`, `wait` | Finish or wait for one of the above | no |
 
 No tool returns a secret. After you agree, the agent runs its command with `keychaperone run`, which puts the secret in that command's environment and hides it in the output.
 
@@ -69,8 +65,13 @@ No tool returns a secret. After you agree, the agent runs its command with `keyc
 ## Developing
 
 ```sh
-scripts/test.sh   # all tests, without 1Password
-scripts/build.sh  # build/Keychaperone.app
+scripts/test.sh     # all tests, without 1Password
+scripts/build.sh    # build/Keychaperone.app
+scripts/release.sh  # build/release: the app for all Macs and its install script
 ```
+
+Needs Go, Node 24, Swift 6 from Apple's Command Line Tools (`xcode-select --install`) and Playwright's Chromium for the tests.
+
+A release: raise `version` in `Sources/Shared/Product.swift`, and in `extension/static/manifest.json` when the extension changed, run `scripts/release.sh` and put both files where the page serves them.
 
 - [How the browser extension talks to the app](docs/browser-protocol.md)
