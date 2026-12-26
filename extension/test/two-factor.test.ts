@@ -3,7 +3,7 @@ import { describe, test } from "node:test";
 import type { Consent } from "./fake-app.ts";
 import { connectedBrowser, withSite } from "./harness.ts";
 import { SETUP } from "./qr.ts";
-import { MANUAL, OTP, RECOVERY } from "./site.ts";
+import { MANUAL, OTP, PASSWORD, RECOVERY } from "./site.ts";
 import { sleep, until } from "./until.ts";
 
 const shared = connectedBrowser();
@@ -68,6 +68,28 @@ describe("turning on two-factor sign-in", { concurrency: 6 }, () => {
     await window.click("text=Pobierz");
     assert.deepEqual(await outcome, { status: "two_factor_on", recovery_codes: "saved" });
     assert.equal(site.submissions.at(-1)?.path, "/2fa/done");
+  }));
+
+  test("does it all without the person: password again, codes downloaded and the file deleted", withSite(async (site) => {
+    const { outcome, saved } = enable(
+      `${site.origin}/2fa/access`,
+      { clicks: ["Włącz 2FA", "Kontynuuj"], finishClicks: ["Pobierz", "Zapisałem kody"] },
+      { secrets: { otp: OTP, password: PASSWORD } },
+    );
+    assert.deepEqual(await outcome, { status: "two_factor_on", recovery_codes: "saved", codes_file: "removed" });
+    assert.deepEqual(saved, [{ twoFactor: [SETUP] }, { recoveryCodes: RECOVERY }]);
+    assert.deepEqual(site.submissions.map(({ path }) => path), ["/2fa/access", "/2fa/confirm", "/2fa/done"]);
+    assert.ok(!(await shared.browser.downloads()).some((url) => url.startsWith(site.origin)));
+  }));
+
+  test("keeps the password from a form that asks for more than the password", withSite(async (site) => {
+    const { outcome, requests } = enable(`${site.origin}/2fa/settings`, {}, { secrets: { otp: OTP, password: PASSWORD } });
+    const window = await shared.browser.window(`${site.origin}/2fa/settings`);
+    await sleep(4_000);
+    assert.equal(await window.inputValue("[name=password]"), "");
+    await window.close();
+    assert.deepEqual(await outcome, { status: "cancelled" });
+    assert.ok(!requests.some(({ type }) => type === "needSecret"));
   }));
 
   test("does not call it on while the last button is still waiting", withSite(async (site) => {

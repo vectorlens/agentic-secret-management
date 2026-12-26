@@ -46,7 +46,7 @@ export const openGuidedWindow = async (url: string, mayClick: App["mayClick"], e
 export type Press = "pressed" | "settling" | "stuck" | "waiting" | "none_left";
 
 /** Presses the named buttons one by one, each only when exactly one visible button has that name. */
-export const createPresser = (window: OwnWindow, labels: readonly string[], beforePress = () => {}) => {
+export const createPresser = (window: OwnWindow, labels: readonly string[], beforePress: (origin: string) => void = () => {}) => {
   const remaining = [...labels];
   let sightings = 0;
   let waitingSince = Date.now();
@@ -71,7 +71,7 @@ export const createPresser = (window: OwnWindow, labels: readonly string[], befo
       remaining.shift();
       sightings = 0;
       waitingSince = Date.now();
-      beforePress();
+      beforePress(only.frame.origin);
       await window.run(only.frame, (label) => globalThis.keychaperone!.click(label), next);
       return "pressed";
     },

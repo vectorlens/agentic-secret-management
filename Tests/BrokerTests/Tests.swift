@@ -261,9 +261,10 @@ func question(_ items: ItemName..., from who: Caller = caller) -> Question { Que
     }
 
     @Test func namesTheAccountTheCodeIsFor() {
-        #expect(account(inSetupAddress: "otpauth://totp/Shop%3Ame%40example.com?secret=A") == "me@example.com")
-        #expect(account(inSetupAddress: "otpauth://totp/Shop:me?secret=A") == "me")
-        #expect(account(inSetupAddress: "otpauth://totp/octocat?secret=A&issuer=Shop") == "octocat")
-        #expect(account(inSetupAddress: "otpauth://totp/Shop?secret=A&issuer=Shop") == nil)
+        #expect(account(inSetupAddress: "otpauth://totp/Shop%3Ame%40example.com?secret=A", host: "shop.example.com") == "me@example.com")
+        #expect(account(inSetupAddress: "otpauth://totp/Shop:me?secret=A", host: "shop.example.com") == "me")
+        #expect(account(inSetupAddress: "otpauth://totp/octocat?secret=A&issuer=Shop", host: "shop.example.com") == "octocat")
+        #expect(account(inSetupAddress: "otpauth://totp/shop.example.com?secret=A", host: "shop.example.com") == nil, "a secret written out has no name")
+        #expect(account(inSetupAddress: "otpauth://totp/Shop?secret=A&issuer=Shop", host: "shop.example.com") == nil)
     }
 }

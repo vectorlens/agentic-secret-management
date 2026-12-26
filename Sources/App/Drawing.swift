@@ -30,6 +30,7 @@ func drawWindows(into folder: String) {
         ("accounts", site(.login, [], [("Shop panel (anna@example.com)", "Work"), ("Shop panel (office@example.com)", "Work")], suggested: nil)),
         ("signup", site(.createAccount, [.username("anna@example.com"), .personal(["Anna", "Example Ltd"])], [("Shop panel", "Work"), ("Shop panel", "Personal")], suggested: 1)),
         ("key", site(.saveSecret, [.clicks(["Create token", "Confirm"]), .overwrites("token")], [("Shop panel", "Work")], suggested: 0)),
+        ("two-factor", site(.enableTwoFactor, [.clicks(["Enable", "Continue", "Download"]), .alsoSaves("recovery codes"), .passwordIfAsked], [("Shop panel (anna@example.com)", "Work")], suggested: 0)),
     ] { draw(siteWindow(for: question).0, name) }
     for (name, setup) in Setup.Step.allCases.map({ ("setup-\($0.rawValue + 1)", Setup(sample: $0)) }) + [("setup-3-opened", Setup(sample: .chrome, isOpened: true))] {
         let view = NSHostingView(rootView: SetupView(setup: setup, finish: {}).background(Color(nsColor: .windowBackgroundColor)))

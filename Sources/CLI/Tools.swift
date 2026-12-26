@@ -85,13 +85,13 @@ enum Tools {
             """
             Turn on sign-in with authenticator codes for an account whose login is in 1Password, instead of opening the QR code or the recovery codes \
             in your own tab. Presses the buttons you name in its own window, saves the secret in 1Password, confirms it with the first code and saves \
-            the recovery codes. First sign in and check in your own tab that this very account is active. Use it only when the person asked for it.
+            the recovery codes. Types the password once if the site asks for it again. First sign in and check in your own tab that this very account is active. Use it only when the person asked for it.
             """,
             [
                 "account": account,
                 "clicks": several(
-                    "Exact visible texts of the buttons that lead to the QR code, on to the code field and to the recovery codes, in order. Never one that downloads the codes.", 0, 5),
-                "finish_clicks": several("Buttons to press once the recovery codes are saved, e.g. [\"I have saved my codes\"]", 0, 3),
+                    "Exact visible texts of the buttons that lead to the QR code, on to the code field and to the recovery codes, in order.", 0, 5),
+                "finish_clicks": several("Buttons to press once the recovery codes are saved, in order, e.g. [\"Download\", \"I have saved my codes\"]. A file that Download makes is deleted.", 0, 3),
             ], required: ["clicks"]),
         site(
             "save_recovery_codes", "Save recovery codes",
@@ -153,7 +153,7 @@ enum Tools {
         "already_registered": "This account is already in 1Password. Use login.",
         "failed": "Tell the person what failed.",
         "saved": "The key is in 1Password under this reference. Use it with run; ask for access to the item first.",
-        "two_factor_on": "1Password has the code and the site accepted it. Check in your own tab that two-factor sign-in shows as on. If recovery_codes is not_found, use save_recovery_codes with the page that shows them.",
+        "two_factor_on": "1Password has the code and the site accepted it. Check in your own tab that two-factor sign-in shows as on. If recovery_codes is not_found, use save_recovery_codes with the page that shows them. If codes_file is left, ask the person to delete the file with the codes from Downloads.",
         "two_factor_unfinished": "1Password has a new code marked as unconfirmed, but the site was not seen to turn it on. Do not try again. If the window is still open, the person can finish there. Then check in your own tab and tell them.",
         "recovery_codes_saved": "The recovery codes are in the 1Password item, in a concealed field.",
         "not_saved": "A key or recovery codes may have been generated without being saved. Do not try again. Tell the person to look at the window that was left open.",

@@ -49,8 +49,7 @@ func (o *onePassword) change(ctx context.Context, vault, id string, edit func(*o
 
 func unsure(err error) error {
 	// An ended session means nothing was sent, and the call is made again.
-	var expired *onepassword.DesktopSessionExpiredError
-	if err == nil || errors.As(err, &expired) {
+	if err == nil || hasEnded(err) {
 		return err
 	}
 	return fmt.Errorf("%w: %w", errUnsure, err)

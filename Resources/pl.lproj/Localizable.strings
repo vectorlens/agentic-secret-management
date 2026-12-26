@@ -128,3 +128,5 @@
 "Also saves" = "Zapisze też";
 "%@, if the page shows them; they replace earlier ones" = "%@, jeśli strona je pokaże; zastąpią wcześniejsze";
 "Chrome lets other programs on this Mac look into its pages, so an agent could also read a password being typed there. To stop that, turn off View > Developer > Allow JavaScript from Apple Events in Chrome." = "Chrome pozwala innym programom na tym Macu zaglądać do swoich stron, więc agent mógłby odczytać wpisywane tam hasło. Żeby to zablokować, wyłącz w menu Chrome: Widok > Deweloper > Zezwól na kod JavaScript z Apple Events.";
+"typed once, if the site asks for it again" = "wpisane raz, jeśli strona znów o nie zapyta";
+"recovery codes" = "kody odzyskiwania";

@@ -16,6 +16,8 @@ export const extensionId = (): string => {
   return [...digest].map((digit) => String.fromCharCode(97 + parseInt(digit, 16))).join("");
 };
 
+export const extensionVersion = (): string => (JSON.parse(readFileSync(join(built, "manifest.json"), "utf8")) as { version: string }).version;
+
 /** The app's socket, in a folder of its own that also holds the browser's profile. */
 export const newHome = () => {
   const home = mkdtempSync(join(tmpdir(), "keychaperone-"));
@@ -64,6 +66,8 @@ export const startBrowser = async (home: string, socket: string, extension = bui
   return {
     context,
     title: () => inExtension<string>("chrome.action.getTitle({})"),
+    /** Addresses of what Chrome still lists as downloaded. */
+    downloads: () => inExtension<string[]>("chrome.downloads.search({}).then((items) => items.map(({ url }) => url))"),
     badge: () => inExtension<string>("chrome.action.getBadgeText({})"),
     alarm: () => inExtension<{ periodInMinutes: number } | null>('chrome.alarms.get("reconnect").then((alarm) => alarm ?? null)'),
     ringAlarm: () => inExtension<void>('chrome.alarms.create("reconnect", { when: Date.now(), periodInMinutes: 1 })'),

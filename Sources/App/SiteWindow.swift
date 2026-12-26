@@ -41,7 +41,8 @@ private func fact(_ detail: SiteQuestion.Detail) -> Fact {
     case .clicks(let labels): Fact(t("Presses"), labels.map { "“\(line($0, limit: 60))”" }.joined(separator: ", "), .strong)
     case .newField(let name): Fact(t("Field"), t("%@ (new)", line(name, limit: 80)), .strong)
     case .overwrites(let name): Fact(t("Field"), t("%@: replaces what is there now", line(name, limit: 80)), .warning)
-    case .alsoSaves(let name): Fact(t("Also saves"), t("%@, if the page shows them; they replace earlier ones", line(name, limit: 80)))
+    case .alsoSaves(let name): Fact(t("Also saves"), t("%@, if the page shows them; they replace earlier ones", t(name)))
+    case .passwordIfAsked: Fact(t("Password"), t("typed once, if the site asks for it again"))
     case .item(let title): Fact(t("Item"), line(title, limit: 100), .strong)
     case .otherAccount(let name): Fact(t("Careful"), t("the page shows a code for the account “%@”. Allow only if it is the same account", line(name, limit: 100)), .warning)
     }
