@@ -29,13 +29,15 @@ curl -fsSL https://vectorlens.ai/keychaperone/install.sh | sh
 It puts the app in Applications, without an administrator password, and opens a setup window with four steps:
 
 1. **1Password:** turn on Settings > Developer > Integrate with 1Password SDKs and type your account's name.
-2. **Claude Code:** one button adds Keychaperone to all your projects, in the terminal and in the desktop app. Conversations that are already open do not see it. Chats on claude.ai cannot use it, since they run no commands on your Mac.
+2. **Your agents:** connect Claude Code, Codex or both, each with Touch ID. That lets the agent ask and adds the tools to all your projects, in the terminal and in the Claude or ChatGPT app. Conversations that are already open do not see them. Chats on claude.ai and chatgpt.com cannot use it, since they run no commands on your Mac.
 3. **Chrome,** if agents should sign in to websites: turn on Developer mode on Chrome's page of extensions and drag the icon there. Developer mode has to stay on.
 4. **First use:** requests to paste into a conversation.
 
 Needs macOS 14 or newer and the 1Password app. The setup window opens again from the key in the menu bar.
 
-To connect Codex: `codex mcp add keychaperone -- /Applications/Keychaperone.app/Contents/Helpers/keychaperone mcp`
+Only connected agents are answered. The app knows them by the signature of Anthropic or OpenAI on the running program, not by what they say. Any other program, and an agent you have not connected, gets nothing, not even names of items. Disconnecting works at once and takes back what you had allowed.
+
+What this does not stop: a script that a connected agent runs looks like that agent. So allow single items rather than whole vaults, and check in the window what is being asked for.
 
 To make Claude prefer it to other ways of reading 1Password, add a line to `~/.claude/CLAUDE.md`:
 
@@ -43,7 +45,7 @@ To make Claude prefer it to other ways of reading 1Password, add a line to `~/.c
 
 **Updating:** run the same command again, then start new agent sessions: the app refuses the command of another version. The app never updates itself.
 
-**Removing:** `claude mcp remove --scope user keychaperone`, remove the extension in Chrome, quit the app and move it to the Trash. Its settings and journal are in `~/Library/Application Support/Keychaperone`. Chrome's note about it is `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/dev.keychaperone.json`.
+**Removing:** disconnect the agents in the setup window, remove the extension in Chrome, quit the app and move it to the Trash. Its settings and journal are in `~/Library/Application Support/Keychaperone`. Chrome's note about it is `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/dev.keychaperone.json`.
 
 ## The MCP server
 

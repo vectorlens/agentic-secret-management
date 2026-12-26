@@ -95,6 +95,17 @@ func question(_ items: ItemName..., from who: Caller = caller) -> Question { Que
         #expect(throws: Refusal.self) { try gate.check(question(first)) { false } }
     }
 
+    @Test func disconnectingAnAgentLeavesTheOthersAlone() throws {
+        let person = FakePerson(.allowed(.items, .session), .allowed(.items, .session), .denied)
+        let gate = Gate(approver: person)
+        let other = Caller(agent: "Other", process: otherCaller.process, title: "Other")
+        _ = try gate.check(question(first)) { false }
+        _ = try gate.check(question(first, from: other)) { false }
+        gate.revoke("Test")
+        #expect(try gate.check(question(first, from: other)) { false } == nil)
+        #expect(throws: Refusal.self) { try gate.check(question(first)) { false } }
+    }
+
     @Test func consentRunsOut() {
         let now = Date()
         let consent = Consent(scope: .everything, until: now + 10)
@@ -176,6 +187,18 @@ func question(_ items: ItemName..., from who: Caller = caller) -> Question { Que
         let search = #"{"message":{"content":[{"type":"tool_use","name":"mcp__keychaperone__search_items","input":{"query":"a"}}]}}"#
         #expect(try shown(command, search).step == nil)
     }
+}
+
+@Suite struct CodexSettings {
+    @Test(arguments: [
+        ("[mcp_servers.keychaperone]\ncommand = \"/App/keychaperone\"\nargs = [\"mcp\"]", true),
+        ("model = \"x\"\n\n[mcp_servers.keychaperone]\ncommand = \"/App/keychaperone\"\n[projects.a]", true),
+        ("[mcp_servers.keychaperone]\ncommand = \"/Old/keychaperone\"", false),
+        ("[mcp_servers.keychaperone]\ncommand = \"/App/keychaperone\"\nenabled = false", false),
+        ("[mcp_servers.keychaperone]\nargs = []\n[mcp_servers.other]\ncommand = \"/App/keychaperone\"", false),
+        ("", false),
+    ])
+    func findOurEntry(_ settings: String, _ isThere: Bool) { #expect(hasCodexEntry(settings, command: "/App/keychaperone") == isThere) }
 }
 
 @Suite struct Text {

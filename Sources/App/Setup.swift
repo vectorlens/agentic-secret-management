@@ -1,20 +1,22 @@
 import AppKit
 import Broker
+import LocalAuthentication
 import Shared
 import SwiftUI
 
 /// Where the person is with setting up. Every step looks at what is really there instead of remembering a click.
 final class Setup: ObservableObject {
-    enum Step: Int, CaseIterable { case onePassword, claude, chrome, tryIt }
+    enum Step: Int, CaseIterable { case onePassword, agents, chrome, tryIt }
 
     @Published var account: String
     @Published private(set) var vaults: Int?
     @Published private(set) var isConnecting = false
     @Published private(set) var accountProblem: String?
 
-    @Published private(set) var hasClaude = false
-    @Published private(set) var isAddingToClaude = false
-    @Published private(set) var claudeProblem: String?
+    /// The agents that are let in and have our tools, by name.
+    @Published private(set) var connected: Set<String> = []
+    @Published private(set) var agentInProgress: String?
+    @Published private(set) var agentProblem: (agent: String, text: String)?
 
     @Published private(set) var hasChrome = false
     @Published private(set) var isChromeSkipped = false
@@ -28,7 +30,15 @@ final class Setup: ObservableObject {
     /// Opened by a click on its title, instead of the next one to do.
     @Published var opened: Step?
 
+    /// Which agents the app answers.
+    struct Access {
+        var admits: (String) -> Bool
+        var admit: (String) -> Void
+        var disconnect: (String) -> Void
+    }
+
     private let connect: (String, OnePassword) -> Void
+    private let access: Access
     private let journal: Journal
     private let isChromeConnected: () -> Bool
     /// Why Chrome was not let in.
@@ -38,8 +48,8 @@ final class Setup: ObservableObject {
     private var timer: Timer?
 
     /// `connect` gets a source that has just been let into the account.
-    init(journal: Journal, isChromeConnected: @escaping () -> Bool, chromeRefusal: @escaping () -> String?, connect: @escaping (String, OnePassword) -> Void) {
-        (self.journal, self.isChromeConnected, self.chromeRefusal, self.connect) = (journal, isChromeConnected, chromeRefusal, connect)
+    init(journal: Journal, access: Access, isChromeConnected: @escaping () -> Bool, chromeRefusal: @escaping () -> String?, connect: @escaping (String, OnePassword) -> Void) {
+        (self.journal, self.access, self.isChromeConnected, self.chromeRefusal, self.connect) = (journal, access, isChromeConnected, chromeRefusal, connect)
         account = Settings.load().account ?? ""
         isChromeSkipped = Settings.load().isSetUp == true && Settings.load().usesBrowser != true
         if Settings.load().isSetUp == true { opensAtLogin = OpenAtLogin.isOn }
@@ -48,9 +58,10 @@ final class Setup: ObservableObject {
     /// For samples of the window.
     init(sample: Step, isOpened: Bool = false) {
         (journal, isChromeConnected, chromeRefusal, connect) = (try! Journal(folder: NSTemporaryDirectory() + "keychaperone-sample"), { false }, { nil }, { _, _ in })
+        access = Access(admits: { _ in false }, admit: { _ in }, disconnect: { _ in })
         account = "Acme"
         if sample.rawValue > 0 { vaults = 12 }
-        hasClaude = sample.rawValue > 1
+        if sample.rawValue > 1 { connected = ["Claude"] }
         hasChrome = sample.rawValue > 2
         isChromeOpened = isOpened
     }
@@ -62,7 +73,7 @@ final class Setup: ObservableObject {
     func isDone(_ step: Step) -> Bool {
         switch step {
         case .onePassword: hasAccount
-        case .claude: hasClaude
+        case .agents: !connected.isEmpty
         case .chrome: hasChrome
         case .tryIt: wasUsed
         }
@@ -81,10 +92,10 @@ final class Setup: ObservableObject {
     private func look() {
         func set<T: Equatable>(_ path: ReferenceWritableKeyPath<Setup, T>, _ value: T) { if self[keyPath: path] != value { self[keyPath: path] = value } }
         let before = current
-        set(\.hasClaude, ClaudeCode.isConnected)
+        set(\.connected, Set(Integration.all.filter { access.admits($0.agent) && $0.hasTools }.map(\.agent)))
         set(\.hasChrome, isChromeConnected())
         if isChromeOpened { set(\.chromeProblem, chromeRefusal()) }
-        set(\.wasUsed, !journal.entries(since: started).isEmpty)
+        set(\.wasUsed, journal.entries(since: started).contains { $0.outcome != .stopped })
         if current != before { (opened, staysInFront) = (nil, false) }
     }
 
@@ -119,14 +130,37 @@ final class Setup: ObservableObject {
         return t("1Password did not answer. Check that it is open and that the setting above is on.") + " (" + line(message, limit: 140) + ")"
     }
 
-    func addToClaude() {
-        guard !isAddingToClaude else { return }
-        (isAddingToClaude, claudeProblem) = (true, nil)
+    /// Asks for a finger, so that no program can let an agent in by pressing the button.
+    func connect(_ integration: Integration) {
+        guard agentInProgress == nil else { return }
+        (agentInProgress, agentProblem) = (integration.agent, nil)
+        LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: t("let %@ ask for your passwords and keys", integration.title)) { [self] confirmed, _ in
+            guard confirmed else { return DispatchQueue.main.async { [self] in agentInProgress = nil } }
+            change(integration) {
+                try integration.addTools()
+                try Settings.change { $0.agents = Array(Set($0.agents ?? []).union([integration.agent])).sorted() }
+                self.access.admit(integration.agent)
+            }
+        }
+    }
+
+    /// Turned away first, whatever happens to the agent's own settings.
+    func disconnect(_ integration: Integration) {
+        guard agentInProgress == nil else { return }
+        (agentInProgress, agentProblem) = (integration.agent, nil)
+        access.disconnect(integration.agent)
+        change(integration) {
+            try Settings.change { $0.agents?.removeAll { $0 == integration.agent } }
+            try integration.removeTools()
+        }
+    }
+
+    private func change(_ integration: Integration, _ work: @escaping () throws -> Void) {
         DispatchQueue.global().async { [self] in
-            let result = Result { try ClaudeCode.connect() }
+            let result = Result(catching: work)
             DispatchQueue.main.async { [self] in
-                isAddingToClaude = false
-                if case .failure(let error) = result { claudeProblem = (error as? ClaudeCode.Problem)?.message ?? error.localizedDescription }
+                agentInProgress = nil
+                if case .failure(let error) = result { agentProblem = (integration.agent, (error as? Integration.Problem)?.message ?? error.localizedDescription) }
                 look()
             }
         }

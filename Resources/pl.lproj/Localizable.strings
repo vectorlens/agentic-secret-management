@@ -75,10 +75,8 @@
 "done" = "gotowe";
 "step %d" = "krok %d";
 "Connect 1Password" = "Połącz 1Password";
-"Add to Claude Code" = "Dodaj do Claude Code";
 "Let agents sign in to websites" = "Logowanie na stronach";
 "Try it" = "Wypróbuj";
-"every project" = "wszystkie projekty";
 "skipped" = "pominięte";
 "optional" = "opcjonalnie";
 "In 1Password, open **Settings > Developer** and turn on **Integrate with 1Password SDKs**." = "W 1Password otwórz **Settings > Developer** i włącz **Integrate with 1Password SDKs**.";
@@ -88,10 +86,7 @@
 "Change account" = "Zmień konto";
 "Connect" = "Połącz";
 "Approve in 1Password’s window" = "Potwierdź w oknie 1Password";
-"Works in the terminal and in the Claude desktop app. New conversations will have it; ones that are open now will not." = "Działa w terminalu i w aplikacji Claude. Zobaczą to nowe rozmowy, otwarte teraz nie.";
-"Add again" = "Dodaj ponownie";
 "A few seconds" = "To potrwa kilka sekund";
-"Get Claude Code" = "Pobierz Claude Code";
 "The extension is connected. Keep Developer mode on in Chrome, or it turns off." = "Wtyczka jest połączona. Zostaw w Chrome włączony tryb dewelopera, bo bez niego się wyłączy.";
 "A Chrome extension fills in passwords in a window of its own. It also creates accounts and saves two-factor codes." = "Wtyczka w Chrome wpisuje hasła w osobnym oknie. Zakłada też konta i zapisuje kody 2FA.";
 "On the page that opened, turn on **Developer mode** in the top right corner." = "Na otwartej stronie włącz **Tryb dewelopera** w prawym górnym rogu.";
@@ -103,7 +98,6 @@
 "Skip" = "Pomiń";
 "Drag me" = "Przeciągnij";
 "The extension’s folder, to drag onto Chrome’s page" = "Folder wtyczki do przeciągnięcia na stronę w Chrome";
-"Open a new conversation in Claude Code and ask for something that needs a key or a password. For example:" = "Otwórz nową rozmowę w Claude Code i poproś o coś, co wymaga klucza albo hasła. Na przykład:";
 "Which API keys do I have in 1Password? Show me the names." = "Jakie klucze API mam w 1Password? Pokaż same nazwy.";
 "Run the tests here with the API key from my 1Password." = "Uruchom tu testy z kluczem API z mojego 1Password.";
 "Sign me in to GitHub in Chrome." = "Zaloguj mnie na GitHuba w Chrome.";
@@ -112,8 +106,6 @@
 "You will find it in the menu bar, under the key." = "Aplikację znajdziesz w pasku menu, pod ikoną klucza.";
 "Copy" = "Kopiuj";
 "Copied" = "Skopiowano";
-"Claude Code is not on this Mac. Install it, then come back." = "Na tym Macu nie ma Claude Code. Zainstaluj go i wróć tutaj.";
-"Claude Code answered: %@" = "Odpowiedź Claude Code: %@";
 "Google Chrome is not on this Mac." = "Na tym Macu nie ma Google Chrome.";
 "1Password has no account with this name. Copy it exactly from the top of the sidebar." = "1Password nie ma konta o tej nazwie. Przepisz ją dokładnie z góry paska bocznego.";
 "1Password did not get your approval. Try again and approve its question." = "1Password nie dostał Twojej zgody. Spróbuj ponownie i potwierdź jego pytanie.";
@@ -130,3 +122,14 @@
 "Chrome lets other programs on this Mac look into its pages, so an agent could also read a password being typed there. To stop that, turn off View > Developer > Allow JavaScript from Apple Events in Chrome." = "Chrome pozwala innym programom na tym Macu zaglądać do swoich stron, więc agent mógłby odczytać wpisywane tam hasło. Żeby to zablokować, wyłącz w menu Chrome: Widok > Deweloper > Zezwól na kod JavaScript z Apple Events.";
 "typed once, if the site asks for it again" = "wpisane raz, jeśli strona znów o nie zapyta";
 "recovery codes" = "kody odzyskiwania";
+"Connect your agents" = "Połącz agentów";
+"Only the agents you connect here can ask for your passwords and keys. Every other program is turned away." = "O hasła i klucze mogą prosić tylko agenci, których tu połączysz. Każdy inny program zostanie odrzucony.";
+"terminal and the Claude app" = "terminal i aplikacja Claude";
+"terminal and the ChatGPT app" = "terminal i aplikacja ChatGPT";
+"Disconnect" = "Odłącz";
+"Get %@" = "Pobierz %@";
+"New conversations will have it; ones that are open now will not. Disconnecting works at once." = "Połączenie zobaczą nowe rozmowy, otwarte teraz nie. Odłączenie działa od razu.";
+"let %@ ask for your passwords and keys" = "pozwolić, żeby %@ prosił o Twoje hasła i klucze";
+"Open a new conversation with your agent and ask for something that needs a key or a password. For example:" = "Otwórz nową rozmowę z agentem i poproś o coś, co wymaga klucza albo hasła. Na przykład:";
+"%@ is not on this Mac. Install it, then come back." = "Na tym Macu nie ma %@. Zainstaluj go i wróć tutaj.";
+"%@ answered: %@" = "Odpowiedź %@: %@";

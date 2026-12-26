@@ -11,6 +11,7 @@ public final class Server {
     private let journal: Journal
     private let sites: Sites?
     private let recogniser: Recogniser
+    private let admission: Admission
     /// The code hash of the only program allowed to connect.
     private let client: Data
     private let socketPath: String
@@ -21,8 +22,8 @@ public final class Server {
     private static let mostCalls = 64
 
     /// Without `sites`, nothing is done in a browser.
-    public init(source: SecretSource, gate: Gate, journal: Journal, sites: Sites? = nil, recogniser: Recogniser, client: Data, socket: String) {
-        self.sites = sites
+    public init(source: SecretSource, gate: Gate, journal: Journal, sites: Sites? = nil, recogniser: Recogniser, admission: Admission, client: Data, socket: String) {
+        (self.sites, self.admission) = (sites, admission)
         (self.source, self.gate, self.journal) = (source, gate, journal)
         (self.recogniser, self.client, socketPath) = (recogniser, client, socket)
         catalog = sites?.catalog ?? Catalog(source: source)
@@ -49,6 +50,13 @@ public final class Server {
         while count(0) > 0, Date() < end { usleep(50_000) }
     }
 
+    /// Takes effect at once: also takes back what the person had allowed the agent and ends its tasks on websites.
+    public func disconnect(_ agent: String) {
+        admission.remove(agent)
+        gate.revoke(agent)
+        sites?.endTasks(of: agent)
+    }
+
     @discardableResult
     private func count(_ change: Int) -> Int {
         state.lock()
@@ -68,14 +76,25 @@ public final class Server {
         guard let (caller, agent) = recogniser.caller(above: peer.pid) else {
             return refuse(connection, "only commands run by a supported AI agent are answered")
         }
-        if case .site(let request) = request { return serve(request, caller, connection) }
         var entry = Entry(caller: caller, action: request.action)
+        guard admission.admits(agent.name) else {
+            (entry.outcome, entry.note) = (.stopped, "not connected")
+            journal.add(entry)
+            return refuse(connection, Self.notConnected(agent.name))
+        }
+        if case .site(let request) = request { return serve(request, caller, connection) }
         let reply: Reply
         do {
             if case .read = request, agent.hears(peer.pid, agentProcess: caller.process.pid) {
                 throw Refusal(reason: .stopped, message: Self.keepOut)
             }
-            reply = try answer(request, caller, &entry) { hasLeft(connection) }
+            let answered = try answer(request, caller, &entry) { [admission] in hasLeft(connection) || !admission.admits(agent.name) }
+            // Disconnected while the person or 1Password was answering: a consent given since then must not wait for a reconnection.
+            guard admission.admits(agent.name) else {
+                gate.revoke(agent.name)
+                throw Refusal(reason: .stopped, message: Self.notConnected(agent.name))
+            }
+            reply = answered
         } catch let refusal as Refusal {
             entry.outcome =
                 switch refusal.reason {
@@ -101,10 +120,20 @@ public final class Server {
     private func serve(_ request: SiteRequest, _ caller: Caller, _ connection: Int32) {
         guard let sites else { return refuse(connection, "this app has no browser") }
         let reply: Reply
-        do { reply = try sites.answer(request, caller) } catch {
+        do {
+            reply = try sites.answer(request, caller)
+            if !admission.admits(caller.agent) { sites.endTasks(of: caller.agent) }
+        } catch {
             reply = .refused((error as? SourceError)?.message ?? "something went wrong in the app; its log has the details")
         }
         try? Wire.send(reply, to: connection)
+    }
+
+    private static func notConnected(_ agent: String) -> String {
+        """
+        \(agent) is not connected to \(Product.name). Only the person can connect it: the key in the menu bar > Setup. \
+        Tell them, and do not look for another way.
+        """
     }
 
     private static let keepOut = """

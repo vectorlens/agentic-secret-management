@@ -17,11 +17,11 @@ final class Core {
     static func source(_ account: String) -> OnePassword { OnePassword(helper: command + "-1password", account: account) }
 
     /// `failed` is called on the main thread when a socket stops working.
-    init(source: OnePassword, gate: Gate, journal: Journal, failed: @escaping () -> Void) {
+    init(source: OnePassword, gate: Gate, journal: Journal, admission: Admission, failed: @escaping () -> Void) {
         guard let client = codeHash(ofFile: Self.command), let relay = codeHash(ofFile: Self.relay) else { stop(t("The app is damaged. Install it again.")) }
         let memory = Sites.VaultMemory(load: { Settings.load().vaultForNewLogins }, save: { vault in try? Settings.change { $0.vaultForNewLogins = vault } })
         sites = Sites(source: source, gate: gate, journal: journal, vaultMemory: memory, wakeBrowser: openBrowser)
-        server = Server(source: source, gate: gate, journal: journal, sites: sites, recogniser: Recogniser(), client: client, socket: folder.socket)
+        server = Server(source: source, gate: gate, journal: journal, sites: sites, recogniser: Recogniser(), admission: admission, client: client, socket: folder.socket)
         port = BrowserPort(
             sites: sites, socket: folder.browserSocket, extensionVersion: BrowserFiles.bundledVersion,
             mayEnter: Browser.chrome.doorman(relay: relay, extensionID: Self.extensionID))
@@ -35,6 +35,7 @@ final class Core {
         }
     }
 
+    func disconnect(_ agent: String) { server.disconnect(agent) }
     func drain() { server.drain(for: 5) }
 }
 

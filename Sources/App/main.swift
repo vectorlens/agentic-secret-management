@@ -36,6 +36,7 @@ if flock(only, LOCK_EX | LOCK_NB) != 0 { exit(0) }
 final class Delegate: NSObject, NSApplicationDelegate {
     private let journal: Journal
     private let gate = Gate(approver: ApprovalWindow())
+    private let admission = Admission(Settings.load().agents ?? [])
     private var menu: MenuBar!
     private var core: Core?
     private var setup: SetupWindow?
@@ -50,7 +51,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         let settings = Settings.load()
         if let account = settings.account { start(Core.source(account)) } else { menu.problem = t("Not set up yet") }
         if settings.usesBrowser == true { do { try BrowserFiles.install() } catch { log.error("cannot update the extension: \(error)") } }
-        if settings.account == nil || settings.isSetUp == nil { openSetup() }
+        if settings.account == nil || settings.isSetUp == nil || (settings.agents ?? []).isEmpty { openSetup() }
     }
 
     /// Opening the app again while it runs, which people do when they see no window.
@@ -60,7 +61,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
     }
 
     private func start(_ source: OnePassword) {
-        core = Core(source: source, gate: gate, journal: journal) { [weak self] in
+        core = Core(source: source, gate: gate, journal: journal, admission: admission) { [weak self] in
             self?.menu.problem = t("Commands cannot reach the app. Quit it and open it again.")
         }
         menu.problem = nil
@@ -68,7 +69,10 @@ final class Delegate: NSObject, NSApplicationDelegate {
 
     private func openSetup() {
         if let setup { return setup.show() }
-        let steps = Setup(journal: journal, isChromeConnected: { [weak self] in self?.core?.sites.isConnected ?? false }, chromeRefusal: { [weak self] in self?.core?.sites.problem }) { [weak self] in self?.use($0, $1) }
+        let access = Setup.Access(admits: admission.admits, admit: admission.admit) { [weak self, admission] agent in
+            if let core = self?.core { core.disconnect(agent) } else { admission.remove(agent) }
+        }
+        let steps = Setup(journal: journal, access: access, isChromeConnected: { [weak self] in self?.core?.sites.isConnected ?? false }, chromeRefusal: { [weak self] in self?.core?.sites.problem }) { [weak self] in self?.use($0, $1) }
         if core != nil { steps.accountWorks() }
         let window = SetupWindow(steps) { [weak self] in self?.setup = nil }
         setup = window

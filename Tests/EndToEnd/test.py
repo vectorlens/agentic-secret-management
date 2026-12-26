@@ -47,6 +47,7 @@ class EndToEnd(unittest.TestCase):
         shutil.copy(ROOT + "/Tests/EndToEnd/fake-helper", self.folder + "/helper")
         self.put("agents", str(os.getpid()))
         self.put("answer", "")
+        if "stranger" in self._testMethodName: self.put("strangers", "")
         self.app = subprocess.Popen([BIN + "/TestApp", self.folder, CLI, self.folder + "/helper"])
         self.addCleanup(self.app.wait)
         self.addCleanup(self.app.terminate)
@@ -129,6 +130,31 @@ class EndToEnd(unittest.TestCase):
         with socket.socket(socket.AF_UNIX) as stranger:
             stranger.connect(self.folder + "/socket")
             self.assertIn(b"not the keychaperone", stranger.recv(4096))
+
+    def test_a_stranger_gets_nothing_not_even_names(self):
+        self.put("answer", "session")
+        for arguments in (["search", "stripe"], ["show", "op://v1/i1"], ["request", "op://v1/i1"], ["run", "--secret", f"A={KEY}", "--", "touch", self.folder + "/ran"]):
+            done = self.run_cli(*arguments)
+            self.assertEqual((done.returncode, done.stdout), (1, ""), arguments)
+            self.assertIn("is not connected", done.stderr)
+        failed, said = self.mcp().call("login", url="https://example.com/login", reason="x")
+        self.assertTrue(failed)
+        self.assertIn("Only the person can connect it", said)
+        self.assertEqual(self.questions(), [])
+        self.assertFalse(os.path.exists(self.folder + "/ran"))
+        self.assertEqual({(e["outcome"], e["note"]) for e in self.journal()}, {("stopped", "not connected")})
+
+    def test_disconnecting_wins_over_an_approval_and_lasts(self):
+        self.put("answer", "disconnect")
+        run = lambda: self.run_cli("run", "--secret", f"A={KEY}", "--", "touch", self.folder + "/ran")
+        for _ in range(2): self.assertIn("is not connected", run().stderr)
+        self.assertEqual(len(self.questions()), 1)
+        # Connected again a second later, by the same agent process: it has to ask again.
+        self.put("answer", "no")
+        time.sleep(1.5)
+        self.assertIn("said no", run().stderr)
+        self.assertEqual(len(self.questions()), 2)
+        self.assertFalse(os.path.exists(self.folder + "/ran"))
 
     def test_helper_failures_do_not_last(self):
         self.put("mode", "crash")

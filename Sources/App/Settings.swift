@@ -4,6 +4,8 @@ import Shared
 struct Settings: Codable {
     /// The 1Password account's name or ID.
     var account: String?
+    /// The agents the person connected, by name. Changed only after a fingerprint or the Mac's password.
+    var agents: [String]?
     /// The person connected the browser, so its files are kept up to date.
     var usesBrowser: Bool?
     /// The setup window has been seen through, so it no longer opens by itself.

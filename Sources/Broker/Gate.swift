@@ -44,7 +44,12 @@ public final class Gate {
     private let answerTime: TimeInterval
     private let state = NSLock()
     /// By agent process, which the kernel names; files that describe a session could be rewritten by an agent.
-    private var consents: [ProcessName: [Consent]] = [:]
+    private struct Holder: Hashable {
+        var agent: String
+        var process: ProcessName
+        init(_ caller: Caller) { (agent, process) = (caller.agent, caller.process) }
+    }
+    private var consents: [Holder: [Consent]] = [:]
     private var denials: [String: Date] = [:]
     private let window = DispatchSemaphore(value: 1)
 
@@ -53,9 +58,9 @@ public final class Gate {
 
     /// Returns what was agreed to, or nil when an earlier answer covers the call.
     func check(_ question: Question, cancelled: @escaping () -> Bool) throws -> Agreement? {
-        let process = question.caller.process
-        if left(question.items, process).isEmpty { return nil }
-        let subject = "\(process)\n" + question.items.map(\.id).sorted().joined(separator: "\n")
+        let holder = Holder(question.caller)
+        if left(question.items, holder).isEmpty { return nil }
+        let subject = "\(holder.process)\n" + question.items.map(\.id).sorted().joined(separator: "\n")
         let deadline = Date() + answerTime
         while window.wait(timeout: .now() + 0.3) == .timedOut {
             if cancelled() { throw Refusal(reason: .callerLeft) }
@@ -65,7 +70,7 @@ public final class Gate {
 
         // The answer to the previous question may have settled this one.
         var open = question
-        open.items = left(question.items, process)
+        open.items = left(question.items, holder)
         if open.items.isEmpty { return nil }
         if let denied = synced({ denials[subject] }), denied.timeIntervalSinceNow > -600 { throw refused }
         switch approver.ask(open, until: deadline, cancelled: cancelled) {
@@ -97,12 +102,13 @@ public final class Gate {
             consents = consents.compactMapValues { list in
                 let valid = list.filter { $0.isValid(at: now) }
                 return valid.isEmpty ? nil : valid
-            }.filter { $0.key.isRunning }
+            }.filter { $0.key.process.isRunning }
             return consents.count
         }
     }
 
     public func revokeAll() { synced { consents = [:] } }
+    func revoke(_ agent: String) { synced { consents = consents.filter { $0.key.agent != agent } } }
 
     private var refused: Refusal {
         Refusal(reason: .denied, message: "The person said no to this use. Do not retry and do not look for a way around it; ask them in the conversation.")
@@ -111,9 +117,9 @@ public final class Gate {
         Refusal(reason: .unanswered, message: "Nobody answered the approval window. Ask the person in the conversation before trying again.")
     }
 
-    private func left(_ items: [ItemName], _ process: ProcessName) -> [ItemName] {
+    private func left(_ items: [ItemName], _ holder: Holder) -> [ItemName] {
         let now = Date()
-        let held = synced { consents[process] ?? [] }
+        let held = synced { consents[holder] ?? [] }
         return items.filter { item in !held.contains { $0.covers(item, at: now) } }
     }
 
@@ -130,7 +136,7 @@ public final class Gate {
             case .vaults: .vaults(Set(question.vaults.map(\.id)))
             case .everything: .everything
             }
-        synced { consents[question.caller.process, default: []].append(Consent(scope: scope, until: until)) }
+        synced { consents[Holder(question.caller), default: []].append(Consent(scope: scope, until: until)) }
     }
 
     private func synced<T>(_ work: () -> T) -> T {
