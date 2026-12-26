@@ -5,10 +5,22 @@ import Shared
 enum ClaudeCode {
     struct Problem: Error { var message: String }
 
-    /// Whether new conversations have our tools.
+    private static let settings = NSHomeDirectory() + "/.claude.json"
+    private static var seen: (changed: Date, isConnected: Bool)?
+
+    /// Whether new conversations have our tools. For the main thread. The file can be large, so it is read again only after a change.
     static var isConnected: Bool {
-        let settings = FileManager.default.contents(atPath: NSHomeDirectory() + "/.claude.json").flatMap { try? JSONDecoder().decode(JSON.self, from: $0) }
-        return settings?["mcpServers"]?[Product.command]?["command"]?.string == Core.command
+        guard let changed = (try? FileManager.default.attributesOfItem(atPath: settings))?[.modificationDate] as? Date else { return false }
+        if let seen, seen.changed == changed { return seen.isConnected }
+        let isConnected = hasEntry()
+        seen = (changed, isConnected)
+        return isConnected
+    }
+
+    private static func hasEntry() -> Bool {
+        let read = FileManager.default.contents(atPath: settings).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+        let entry = (read?["mcpServers"] as? [String: Any])?[Product.command] as? [String: Any]
+        return entry?["command"] as? String == Core.command
     }
 
     /// Adds our tools for every project. Takes a few seconds.
@@ -17,7 +29,7 @@ enum ClaudeCode {
         // An entry of an earlier copy of this app may point elsewhere.
         _ = run(claude, ["mcp", "remove", "--scope", "user", Product.command])
         let (code, output) = run(claude, ["mcp", "add", "--scope", "user", Product.command, "--", Core.command, "mcp"])
-        guard code == 0, isConnected else { throw Problem(message: t("Claude Code answered: %@", String(output.suffix(200)))) }
+        guard code == 0, hasEntry() else { throw Problem(message: t("Claude Code answered: %@", String(output.suffix(200)))) }
     }
 
     static var isInstalled: Bool { find() != nil }

@@ -75,7 +75,7 @@ final class Setup: ObservableObject {
         let before = current
         set(\.hasClaude, ClaudeCode.isConnected)
         set(\.hasChrome, isChromeConnected())
-        set(\.wasUsed, journal.entries(since: started).contains { !$0.items.isEmpty })
+        set(\.wasUsed, !journal.entries(since: started).isEmpty)
         if current != before { opened = nil }
     }
 
