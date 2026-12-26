@@ -27,7 +27,7 @@ const discard = async (id: number): Promise<CodesFile> => {
 
 /**
  * Some sites turn two-factor sign-in on only after the codes have been downloaded. They are in 1Password
- * by then, so the plain-text copy goes. Only the first download from the site right after Keychaperone's own
+ * by then, so the plain-text copy goes. Only the first download from the site right after Agentic Secret Management's own
  * press counts, so files that the person downloads stay.
  */
 export const watchCodesFile = () => {

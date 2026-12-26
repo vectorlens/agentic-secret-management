@@ -187,31 +187,31 @@ func question(_ items: ItemName..., from who: Caller = caller) -> Question { Que
         return context(session: "s1", home: home.path)
     }
     let person = #"{"origin":{"kind":"human"},"message":{"content":"deploy it"}}"#
-    let command = #"{"message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"keychaperone run x","description":"Deploy"}}]}}"#
+    let command = #"{"message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"agentic-secret-management run x","description":"Deploy"}}]}}"#
 
     @Test func stepIsTheNewestCallToUs() throws {
         let unrelated = #"{"message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"ls","description":"List"}}]}}"#
-        let tool = #"{"message":{"content":[{"type":"tool_use","name":"mcp__keychaperone__request_access","input":{"items":["a"],"reason":"Test payments"}}]}}"#
+        let tool = #"{"message":{"content":[{"type":"tool_use","name":"mcp__agentic-secret-management__request_access","input":{"items":["a"],"reason":"Test payments"}}]}}"#
         #expect(try shown(person, command, unrelated) == ("deploy it", "Deploy"))
         #expect(try shown(command, tool).step == "Test payments")
     }
 
     @Test func aCallWithoutWordsDoesNotBorrowOlderOnes() throws {
-        let search = #"{"message":{"content":[{"type":"tool_use","name":"mcp__keychaperone__search_items","input":{"query":"a"}}]}}"#
+        let search = #"{"message":{"content":[{"type":"tool_use","name":"mcp__agentic-secret-management__search_items","input":{"query":"a"}}]}}"#
         #expect(try shown(command, search).step == nil)
     }
 }
 
 @Suite struct CodexSettings {
     @Test(arguments: [
-        ("[mcp_servers.keychaperone]\ncommand = \"/App/keychaperone\"\nargs = [\"mcp\"]", true),
-        ("model = \"x\"\n\n[mcp_servers.keychaperone]\ncommand = \"/App/keychaperone\"\n[projects.a]", true),
-        ("[mcp_servers.keychaperone]\ncommand = \"/Old/keychaperone\"", false),
-        ("[mcp_servers.keychaperone]\ncommand = \"/App/keychaperone\"\nenabled = false", false),
-        ("[mcp_servers.keychaperone]\nargs = []\n[mcp_servers.other]\ncommand = \"/App/keychaperone\"", false),
+        ("[mcp_servers.agentic-secret-management]\ncommand = \"/App/agentic-secret-management\"\nargs = [\"mcp\"]", true),
+        ("model = \"x\"\n\n[mcp_servers.agentic-secret-management]\ncommand = \"/App/agentic-secret-management\"\n[projects.a]", true),
+        ("[mcp_servers.agentic-secret-management]\ncommand = \"/Old/agentic-secret-management\"", false),
+        ("[mcp_servers.agentic-secret-management]\ncommand = \"/App/agentic-secret-management\"\nenabled = false", false),
+        ("[mcp_servers.agentic-secret-management]\nargs = []\n[mcp_servers.other]\ncommand = \"/App/agentic-secret-management\"", false),
         ("", false),
     ])
-    func findOurEntry(_ settings: String, _ isThere: Bool) { #expect(hasCodexEntry(settings, command: "/App/keychaperone") == isThere) }
+    func findOurEntry(_ settings: String, _ isThere: Bool) { #expect(hasCodexEntry(settings, command: "/App/agentic-secret-management") == isThere) }
 }
 
 @Suite struct Text {

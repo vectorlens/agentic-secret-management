@@ -1,10 +1,10 @@
 import Foundation
 
 public enum Product {
-    public static let name = "Keychaperone"
-    public static let command = "keychaperone"
-    public static let identifier = "dev.keychaperone"
-    public static let version = "0.3.0"
+    public static let name = "Agentic Secret Management"
+    public static let command = "agentic-secret-management"
+    public static let identifier = "ai.vectorlens.agenticsecretmanagement"
+    public static let version = "0.4.0"
 }
 
 public struct Folder {

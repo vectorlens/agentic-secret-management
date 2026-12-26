@@ -54,7 +54,7 @@ final class Call {
 private func connected() throws -> Int32 {
     var folder = Folder.standard
     #if DEBUG
-    if let test = ProcessInfo.processInfo.environment["CHAPERONE_TEST_FOLDER"] { folder = Folder(test) }
+    if let test = ProcessInfo.processInfo.environment["SECRETS_TEST_FOLDER"] { folder = Folder(test) }
     #endif
     if let connection = try attempt(folder.socket) { return connection }
     let notSetUp = Failure(message: "\(Product.name) is not set up yet. Ask the person to finish the steps in its window, then try again")

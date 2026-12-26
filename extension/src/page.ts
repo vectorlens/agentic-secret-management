@@ -2,7 +2,7 @@
 type SignupProfile = import("./protocol.ts").SignupProfile;
 
 // Runs in the extension's isolated world: page scripts cannot see or replace any of this.
-globalThis.keychaperone ??= (() => {
+globalThis.agenticSecrets ??= (() => {
   const OTP = /otp|totp|2fa|mfa|two.?factor|one.?time|verif\w*.?code|auth\w*.?code|kod\b/i;
   const USERNAME = /user|login|e-?mail|account|identif/i;
   const NEWSLETTER = /newsletter|subscri|search|szukaj/i;
@@ -404,8 +404,8 @@ globalThis.keychaperone ??= (() => {
       for (const input of signupInputs().filter((input) => input.value === "")) {
         const value = signupFieldFor(input)?.value(profile);
         // Leaves alone what the person is typing or has cleared on purpose.
-        if (value && document.activeElement !== input && !input.dataset["keychaperone"]) {
-          input.dataset["keychaperone"] = "1";
+        if (value && document.activeElement !== input && !input.dataset["agenticSecrets"]) {
+          input.dataset["agenticSecrets"] = "1";
           type(input, value);
         }
       }

@@ -1,8 +1,8 @@
 {
-  "name": { "message": "Keychaperone" },
+  "name": { "message": "Agentic Secret Management" },
   "description": { "message": "Loguje agentów AI na strony Twoimi hasłami, których agenci nie widzą." },
-  "connected": { "message": "Keychaperone działa" },
-  "notRunning": { "message": "Keychaperone nie jest uruchomiony na tym Macu. Otwórz aplikację, a potem kliknij tutaj." },
-  "otherVersion": { "message": "Keychaperone nie działa. Aplikacja i ta wtyczka mają różne wersje, więc zaktualizuj obie." },
-  "otherProfile": { "message": "Keychaperone tutaj nie działa. Jest połączony z innym profilem przeglądarki." }
+  "connected": { "message": "Agentic Secret Management działa" },
+  "notRunning": { "message": "Agentic Secret Management nie jest uruchomiony na tym Macu. Otwórz aplikację, a potem kliknij tutaj." },
+  "otherVersion": { "message": "Agentic Secret Management nie działa. Aplikacja i ta wtyczka mają różne wersje, więc zaktualizuj obie." },
+  "otherProfile": { "message": "Agentic Secret Management tutaj nie działa. Jest połączony z innym profilem przeglądarki." }
 }

@@ -34,7 +34,7 @@ type PageApi = {
 };
 
 declare global {
-  var keychaperone: PageApi | undefined;
+  var agenticSecrets: PageApi | undefined;
   /** Built into Chrome on macOS, but missing from TypeScript's own types. */
   class BarcodeDetector {
     constructor(options: { formats: "qr_code"[] });

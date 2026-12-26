@@ -10,7 +10,7 @@ signal(SIGPIPE, SIG_IGN)
 var path = Folder.standard.browserSocket
 var app = Bundle.main.executableURL?.resolvingSymlinksInPath().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().path
 #if DEBUG
-if let test = ProcessInfo.processInfo.environment["CHAPERONE_TEST_FOLDER"] { (path, app) = (Folder(test).browserSocket, nil) }
+if let test = ProcessInfo.processInfo.environment["SECRETS_TEST_FOLDER"] { (path, app) = (Folder(test).browserSocket, nil) }
 #endif
 
 let connection = socket(AF_UNIX, SOCK_STREAM, 0)

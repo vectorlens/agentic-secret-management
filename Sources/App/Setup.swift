@@ -59,7 +59,7 @@ final class Setup: ObservableObject {
 
     /// For samples of the window.
     init(sample: Step, isOpened: Bool = false) {
-        (journal, isChromeConnected, chromeRefusal, connect) = (try! Journal(folder: NSTemporaryDirectory() + "keychaperone-sample"), { false }, { nil }, { _, _ in })
+        (journal, isChromeConnected, chromeRefusal, connect) = (try! Journal(folder: NSTemporaryDirectory() + "agentic-secret-management-sample"), { false }, { nil }, { _, _ in })
         access = Access(admits: { _ in false }, admit: { _ in }, disconnect: { _ in })
         account = "Acme"
         if sample.rawValue > 0 { vaults = 12 }

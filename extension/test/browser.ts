@@ -6,7 +6,7 @@ import { chromium, type Page } from "playwright-core";
 import { chromiumPath } from "./chromium.ts";
 import { until } from "./until.ts";
 
-const HOST = "dev.keychaperone";
+const HOST = "ai.vectorlens.agenticsecretmanagement";
 const built = join(import.meta.dirname, "../../build/extension");
 
 /** Chrome derives the id from the public key in the manifest: the first 128 bits of its SHA-256, in letters a-p. */
@@ -20,7 +20,7 @@ export const extensionVersion = (): string => (JSON.parse(readFileSync(join(buil
 
 /** The app's socket, in a folder of its own that also holds the browser's profile. */
 export const newHome = () => {
-  const home = mkdtempSync(join(tmpdir(), "keychaperone-"));
+  const home = mkdtempSync(join(tmpdir(), "agentic-secret-management-"));
   return { home, socket: join(home, "browser.sock"), remove: () => rmSync(home, { recursive: true, force: true, maxRetries: 5 }) };
 };
 

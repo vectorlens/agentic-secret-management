@@ -12,11 +12,11 @@ import (
 )
 
 const (
-	createdTag      = "keychaperone"
-	unconfirmedTag  = "keychaperone/unconfirmed"
+	createdTag      = "agentic-secret-management"
+	unconfirmedTag  = "agentic-secret-management/unconfirmed"
 	confirmedCode   = "one-time password"
 	unconfirmedCode = "one-time password (unconfirmed)"
-	newSection      = "keychaperone"
+	newSection      = "agentic-secret-management"
 	earlierCode     = "earlier two-factor secret"
 )
 
@@ -207,10 +207,10 @@ func putCode(item *onepassword.Item, address string) (string, error) {
 
 func addField(item *onepassword.Item, field onepassword.ItemField) string {
 	if !slices.ContainsFunc(item.Sections, func(s onepassword.ItemSection) bool { return s.ID == newSection }) {
-		item.Sections = append(item.Sections, onepassword.ItemSection{ID: newSection, Title: "Keychaperone"})
+		item.Sections = append(item.Sections, onepassword.ItemSection{ID: newSection, Title: "Agentic Secret Management"})
 	}
 	section := newSection
-	field.ID, field.SectionID = "keychaperone-"+strings.ToLower(rand.Text()), &section
+	field.ID, field.SectionID = "agentic-secret-management-"+strings.ToLower(rand.Text()), &section
 	item.Fields = append(item.Fields, field)
 	return field.ID
 }

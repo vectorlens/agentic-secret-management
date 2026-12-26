@@ -62,11 +62,11 @@ export const saveKey = async (
       pressed =
         handedToUser &&
         (!seenAtHandover.has(main.documentId) ||
-          (await any(window, frames, () => globalThis.keychaperone!.personClicked())));
+          (await any(window, frames, () => globalThis.agenticSecrets!.personClicked())));
       if (pressed) window.keep();
       else {
         for (const frame of frames) {
-          const texts = await window.run(frame, (start) => globalThis.keychaperone!.keyTexts(start), prefix);
+          const texts = await window.run(frame, (start) => globalThis.agenticSecrets!.keyTexts(start), prefix);
           texts?.shown.forEach((text) => known.add(text));
         }
       }
@@ -115,7 +115,7 @@ const newKey = async (
   known: ReadonlySet<string>,
 ): Promise<Found | null> => {
   for (const frame of frames) {
-    const texts = await window.run(frame, (start) => globalThis.keychaperone!.keyTexts(start), prefix);
+    const texts = await window.run(frame, (start) => globalThis.agenticSecrets!.keyTexts(start), prefix);
     const values = [...new Set([...(texts?.shown ?? []), ...(texts?.hidden ?? [])])].filter((text) => !known.has(text));
     if (values.length > 0) return { frame, values };
   }

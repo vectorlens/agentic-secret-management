@@ -1,4 +1,4 @@
-// Command keychaperone-1password reads 1Password for the app that started it. It holds no rules:
+// Command agentic-secret-management-1password reads 1Password for the app that started it. It holds no rules:
 // whoever holds its standard input decides, and that is only the app.
 package main
 

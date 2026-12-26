@@ -22,8 +22,8 @@ const GIVE_UP_MS = {
 } satisfies Record<Request["type"], number>;
 const HELLO_MS = 20_000;
 
-const LATE = "Keychaperone did not answer in time";
-const LOST = "The connection to Keychaperone ended";
+const LATE = "Agentic Secret Management did not answer in time";
+const LOST = "The connection to Agentic Secret Management ended";
 
 const MAX_VALUES = 20;
 const MAX_VALUE_BYTES = 8 * 1024;
@@ -103,7 +103,7 @@ export const openConnection = (port: chrome.runtime.Port, version: string, runTa
       storeRecoveryCodes: async (origin, codes) =>
         // Part of the codes saved as if they were all would be worse than none.
         withinLimits(codes).length < codes.length
-          ? refusal("The page shows more recovery codes than Keychaperone can save")
+          ? refusal("The page shows more recovery codes than Agentic Secret Management can save")
           : ask({ type: "recoveryCodes", ...about(origin), codes }),
     };
   };

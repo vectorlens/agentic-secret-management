@@ -1,5 +1,5 @@
 #!/bin/bash
-# Makes build/Keychaperone.app for this Mac's processor, or for those in ARCHITECTURES ("arm64 x86_64").
+# Makes build/Agentic Secret Management.app for this Mac's processor, or for those in ARCHITECTURES ("arm64 x86_64").
 # SIGN_AS can name a signing certificate; without it the signature is ad hoc.
 set -euo pipefail
 source "$(dirname "$0")/environment.sh"
@@ -22,7 +22,7 @@ done
 (cd extension && { [ -d node_modules ] || npm ci --ignore-scripts --silent; } && npm run --silent build) & jobs+=($!)
 for job in "${jobs[@]}"; do wait "$job"; done
 
-bundle=build/$name.app
+bundle="build/$name.app"
 contents=$bundle/Contents
 rm -rf "build/$name.app"
 mkdir -p "$contents/MacOS" "$contents/Helpers" "$contents/Resources"

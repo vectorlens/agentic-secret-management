@@ -1,8 +1,8 @@
 {
-  "name": { "message": "Keychaperone" },
+  "name": { "message": "Agentic Secret Management" },
   "description": { "message": "Signs AI agents in to websites with your passwords, which they never see." },
-  "connected": { "message": "Keychaperone is working" },
-  "notRunning": { "message": "Keychaperone is not running on this Mac. Open the app, then click here." },
-  "otherVersion": { "message": "Keychaperone is not working. The app and this extension are different versions, so update both." },
-  "otherProfile": { "message": "Keychaperone is not working here. It is connected to another browser profile." }
+  "connected": { "message": "Agentic Secret Management is working" },
+  "notRunning": { "message": "Agentic Secret Management is not running on this Mac. Open the app, then click here." },
+  "otherVersion": { "message": "Agentic Secret Management is not working. The app and this extension are different versions, so update both." },
+  "otherProfile": { "message": "Agentic Secret Management is not working here. It is connected to another browser profile." }
 }

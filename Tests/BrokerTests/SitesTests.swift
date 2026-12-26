@@ -79,7 +79,7 @@ final class Browsing: Approver {
 
     init(_ answers: SiteAnswer..., connected: Bool = true) throws {
         self.answers = answers
-        journal = try Journal(folder: NSTemporaryDirectory() + "keychaperone-" + UUID().uuidString)
+        journal = try Journal(folder: NSTemporaryDirectory() + "agentic-secret-management-" + UUID().uuidString)
         sites = Sites(source: source, gate: Gate(approver: self), journal: journal, vaultMemory: .init(load: { nil }, save: { _ in }), limits: .init(patience: 0.2, connecting: 0.2), wakeBrowser: {})
         if connected { #expect(sites.attach(link)) }
     }
@@ -170,7 +170,7 @@ private let key: JSON = "sk-test-0123456789abcdef"
     }
 
     @Test func theJournalDoesNotKeepWhatThePersonWrote() throws {
-        let journal = try Journal(folder: NSTemporaryDirectory() + "keychaperone-" + UUID().uuidString)
+        let journal = try Journal(folder: NSTemporaryDirectory() + "agentic-secret-management-" + UUID().uuidString)
         var talkative = caller
         talkative.task = "the password is hunter2"
         journal.add(Entry(caller: talkative, action: .search))

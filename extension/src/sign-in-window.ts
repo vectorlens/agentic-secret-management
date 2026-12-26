@@ -29,7 +29,7 @@ type FramedFields = { frame: Frame; fields: LoginFields };
 
 const waitsForPerson = async (window: OwnWindow): Promise<boolean> => {
   for (const frame of await window.frames()) {
-    if (await window.run(frame, () => globalThis.keychaperone!.waitsForPerson())) return true;
+    if (await window.run(frame, () => globalThis.agenticSecrets!.waitsForPerson())) return true;
   }
   return false;
 };
@@ -37,7 +37,7 @@ const waitsForPerson = async (window: OwnWindow): Promise<boolean> => {
 const findLoginFields = async (window: OwnWindow): Promise<FramedFields | null> => {
   let usernameOnly: FramedFields | null = null;
   for (const frame of await window.frames()) {
-    const fields = await window.run(frame, () => globalThis.keychaperone!.loginFields());
+    const fields = await window.run(frame, () => globalThis.agenticSecrets!.loginFields());
     if (fields?.password || fields?.otp) return { frame, fields };
     if (fields?.username) usernameOnly ??= { frame, fields };
   }
@@ -65,7 +65,7 @@ export const logIn = (url: string, askSecret: AskSecret, ended: AbortSignal): Pr
       if (!(await window.isLoaded())) continue;
 
       const [mainFrame] = await window.frames();
-      if (!used.has("password") && mainFrame && (await window.run(mainFrame, () => globalThis.keychaperone!.onlySetsPassword()))) {
+      if (!used.has("password") && mainFrame && (await window.run(mainFrame, () => globalThis.agenticSecrets!.onlySetsPassword()))) {
         return { status: "failed", message: "This form registers or changes a password, it does not sign in" };
       }
       const found = await findLoginFields(window);
@@ -107,7 +107,7 @@ export const logIn = (url: string, askSecret: AskSecret, ended: AbortSignal): Pr
       }
       typed ||= Object.keys(values).length > 0;
       // A missing one-time code or an unusual form is left for the person to finish.
-      if (!(await window.run(frame, (filled) => globalThis.keychaperone!.fillLogin(filled), values))) {
+      if (!(await window.run(frame, (filled) => globalThis.agenticSecrets!.fillLogin(filled), values))) {
         handedToUser = true;
         await window.focus();
       }
@@ -141,10 +141,10 @@ export const signUp = (
       let passwordVisible = false;
       for (const frame of await window.frames()) {
         const page = await window.run(frame, () => ({
-          hasPassword: globalThis.keychaperone!.hasNewPasswordField(),
-          needsPassword: globalThis.keychaperone!.needsNewPassword(),
-          hasFields: globalThis.keychaperone!.hasSignupFields(),
-          submitsTo: globalThis.keychaperone!.signupSubmitsTo(),
+          hasPassword: globalThis.agenticSecrets!.hasNewPasswordField(),
+          needsPassword: globalThis.agenticSecrets!.needsNewPassword(),
+          hasFields: globalThis.agenticSecrets!.hasSignupFields(),
+          submitsTo: globalThis.agenticSecrets!.signupSubmitsTo(),
         }));
         if (!page?.hasFields) continue;
         if (leftToPerson.has(frame.documentId)) {
@@ -181,7 +181,7 @@ export const signUp = (
         if (password !== null) window.keep();
         await window.run(
           frame,
-          (details, secret) => globalThis.keychaperone!.fillSignup(details, secret),
+          (details, secret) => globalThis.agenticSecrets!.fillSignup(details, secret),
           profile,
           password,
         );

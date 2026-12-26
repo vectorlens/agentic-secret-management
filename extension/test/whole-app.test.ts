@@ -47,13 +47,13 @@ describe("the whole app", () => {
     chmodSync(join(folder, "helper"), 0o700);
     app = spawn(program("TestApp"), [folder, program("CLI"), join(folder, "helper"), program("Relay")], { stdio: "inherit" });
     await until(() => existsSync(join(folder, "browser.sock")), "the app");
-    const env = { ...process.env, CHAPERONE_TEST_FOLDER: folder };
+    const env = { ...process.env, SECRETS_TEST_FOLDER: folder };
     agent = spawn(program("CLI"), ["mcp"], { env, stdio: ["pipe", "pipe", "inherit"] });
     createInterface({ input: agent.stdout! }).on("line", (line) => {
       const { id, result } = JSON.parse(line);
       answers.get(id)?.(result);
     });
-    browser = await startBrowser(folder, "", undefined, ["/usr/bin/env", `CHAPERONE_TEST_FOLDER=${folder}`, program("Relay")]);
+    browser = await startBrowser(folder, "", undefined, ["/usr/bin/env", `SECRETS_TEST_FOLDER=${folder}`, program("Relay")]);
     await until(async () => (await browser.badge()) === "", "the connection");
   });
 
