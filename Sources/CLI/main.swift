@@ -14,6 +14,7 @@ let usage = """
                                                     run a command with secrets in its environment, hidden in its output
       \(Product.command) read op://vault/item/field | <command>
                                                     pass one value on; never printed into the conversation
+      \(Product.command) mcp                                  serve AI apps over MCP on standard input and output
 
     <item> is op://vault/item, a title or an ID. Add --json to search and show for machine-readable output.
     Ask for the items you need, not for whole vaults. After a refusal, do not retry; ask the person.
@@ -51,21 +52,6 @@ struct Arguments {
     func finish() { if let unknown = rest.first(where: { $0.hasPrefix("--") }) { fail("unknown option \(unknown)", 2) } }
 }
 
-func json<T: Encodable>(_ value: T) -> String {
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-    return String(decoding: (try? encoder.encode(value)) ?? Data(), as: UTF8.self) + "\n"
-}
-
-/// Two columns and a reference, aligned enough to read.
-func table(_ rows: [[String]]) -> String {
-    guard let first = rows.first else { return "" }
-    let widths = first.indices.map { column in rows.map { $0[column].count }.max() ?? 0 }
-    return rows.map { row in
-        row.enumerated().map { $0 == row.count - 1 ? $1 : $1.padding(toLength: widths[$0], withPad: " ", startingAt: 0) }.joined(separator: "  ")
-    }.joined(separator: "\n") + "\n"
-}
-
 var arguments = Arguments()
 guard let command = arguments.rest.first else { print(usage); exit(2) }
 arguments.rest.removeFirst()
@@ -77,7 +63,7 @@ case "search":
     arguments.finish()
     guard !arguments.rest.isEmpty || vault != nil else { fail("say what to look for", 2) }
     guard case .found(let found, let more, let unreadable) = ask(.search(words: arguments.rest, vault: vault)) else { unexpected() }
-    if wantsJSON { print(json(found)) } else if found.isEmpty { fail("nothing found" + (unreadable > 0 ? "; this account may not read \(unreadable) of the vaults" : "")) } else { print(table(found.map { [$0.title, $0.vault, $0.reference] })) }
+    if wantsJSON { print(json(found)) } else if found.isEmpty { fail(nothingFound(unreadable)) } else { print(text(found)) }
     if more > 0 { FileHandle.standardError.write(Data("\(more) more; add a word or --vault\n".utf8)) }
 
 case "show":
@@ -85,14 +71,12 @@ case "show":
     arguments.finish()
     guard arguments.rest.count == 1, let query = ItemQuery(arguments.rest[0]) else { fail("name one item", 2) }
     guard case .outline(let item) = ask(.show(query)) else { unexpected() }
-    if wantsJSON { print(json(item)); break }
-    print("\(item.title) (\(item.category), \(item.vault))\n" + item.websites.map { "website  \($0)\n" }.joined())
-    print(table(item.fields.map { [$0.label, $0.type, $0.reference] }) + item.files.map { "file  \($0)\n" }.joined())
+    print(wantsJSON ? json(item) : text(item))
 
 case "request":
     arguments.finish()
     let queries = arguments.rest.map { text in ItemQuery(text) ?? { fail("not an item: \(text)", 2) }() }
-    guard case .granted(let what) = ask(.access(queries)) else { unexpected() }
+    guard case .granted(let what, _) = ask(.access(queries, reason: nil)) else { unexpected() }
     print(what + "\n")
 
 case "read":
@@ -107,6 +91,7 @@ case "run":
     arguments.rest = Array(arguments.rest[..<end])
     run(program, &arguments)
 
+case "mcp": serveMCP()
 case "help", "--help", "-h": print(usage)
 case "version", "--version": print(Product.version + "\n")
 default: fail("unknown command \(command); see \(Product.command) help", 2)

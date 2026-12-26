@@ -9,6 +9,36 @@ CLI = BIN + "/CLI"
 KEY = "op://Development/Stripe key/credential"
 
 
+CURRENT = {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}
+
+
+class McpClient:
+    def __init__(self, env):
+        self.process = subprocess.Popen([CLI, "mcp"], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
+        self.last = 0
+
+    def send(self, method, params=None, **more):
+        self.process.stdin.write(json.dumps({"jsonrpc": "2.0", "method": method, "params": params or {}, **more}) + "\n")
+
+    def receive(self): return json.loads(self.process.stdout.readline())
+
+    def ask(self, method, params=None):
+        self.last += 1
+        self.send(method, params, id=self.last)
+        answer = self.receive()
+        assert answer["id"] == self.last, answer
+        return answer
+
+    def call(self, tool, **arguments):
+        result = self.ask("tools/call", {"name": tool, "arguments": arguments, "_meta": CURRENT})["result"]
+        return result["isError"], result["content"][0]["text"]
+
+    def close(self):
+        self.process.stdin.close()
+        self.process.stdout.close()
+        return self.process.wait(5)
+
+
 class EndToEnd(unittest.TestCase):
     def setUp(self):
         # Short, since a socket's path may have at most 103 bytes.
@@ -24,7 +54,7 @@ class EndToEnd(unittest.TestCase):
         while not os.path.exists(self.folder + "/socket"):
             self.assertLess(time.time(), end, "the app did not start")
             time.sleep(0.02)
-        self.env = {**os.environ, "KEYCHAPERONE_TEST_FOLDER": self.folder}
+        self.env = {**os.environ, "CHAPERONE_TEST_FOLDER": self.folder}
 
     def put(self, name, text):
         Path(self.folder, name).write_text(text)
@@ -129,6 +159,81 @@ class EndToEnd(unittest.TestCase):
         folder = self.folder + "/journal"
         for path in [f"{folder}/{os.listdir(folder)[0]}", self.folder + "/socket"]:
             self.assertEqual(os.stat(path).st_mode & 0o077, 0)
+
+    def mcp(self):
+        client = McpClient(self.env)
+        self.addCleanup(client.close)
+        return client
+
+    def test_mcp_opens_with_the_current_and_an_older_version(self):
+        new = self.mcp()
+        found = new.ask("server/discover", {"_meta": CURRENT})["result"]
+        self.assertEqual((found["supportedVersions"], found["resultType"]), (["2026-07-28"], "complete"))
+        listed = new.ask("tools/list", {"_meta": CURRENT})["result"]
+        self.assertEqual([t["name"] for t in listed["tools"]], ["search_items", "show_item", "request_access"])
+        self.assertGreaterEqual(listed["ttlMs"], 0)
+        refused = new.ask("tools/list", {"_meta": {**CURRENT, "io.modelcontextprotocol/protocolVersion": "2099-01-01"}})
+        self.assertEqual((refused["error"]["code"], refused["error"]["data"]["supported"]), (-32022, ["2026-07-28"]))
+
+        old = self.mcp()
+        self.assertIn("error", old.ask("server/discover"))
+        hello = old.ask("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}})
+        self.assertEqual(hello["result"]["protocolVersion"], "2025-06-18")
+        old.send("notifications/initialized")
+        self.assertEqual(old.ask("ping")["result"], {})
+        self.assertNotIn("resultType", old.ask("tools/list")["result"])
+        self.assertEqual(old.ask("nonsense")["error"]["code"], -32601)
+
+    def test_mcp_access_is_used_by_the_command_it_names(self):
+        self.put("answer", "session")
+        client = self.mcp()
+        failed, found = client.call("search_items", query="stripe")
+        self.assertFalse(failed)
+        self.assertIn("op://v1/i1", found)
+        failed, granted = client.call("request_access", items=["op://v1/i1", "op://v2/h1"], reason="Test the\npayments")
+        self.assertFalse(failed)
+        self.assertIn("op://v1/i1/credential", granted)
+        self.assertNotIn("s3cret", granted)
+        self.assertEqual(self.journal()[-1]["caller"]["step"], "Test the payments")
+        command = next(line for line in granted.splitlines() if " run --secret " in line)
+        command = command.replace("<reference>", "op://v1/i1/credential").replace("<command>", "/usr/bin/env")
+        done = self.shell(command)
+        self.assertIn("NAME=<concealed>", done.stdout)
+        self.assertEqual(len(self.questions()), 1)
+
+    def test_mcp_errors_are_words_for_the_agent(self):
+        self.put("answer", "no")
+        client = self.mcp()
+        failed, said = client.call("request_access", items=["Bank"], reason="x")
+        self.assertTrue(failed)
+        self.assertIn("said no", said)
+        for tool, arguments in [("search_items", {}), ("show_item", {"item": 5}), ("request_access", {"items": ["Bank", 5]})]:
+            self.assertTrue(client.call(tool, **arguments)[0])
+        self.assertEqual(client.ask("tools/call", {"name": "read_secret", "_meta": CURRENT})["error"]["code"], -32602)
+        client.process.stdin.write("not json\n")
+        self.assertEqual(client.receive()["error"]["code"], -32700)
+
+    def test_mcp_cancelling_closes_the_window_and_others_go_on(self):
+        client = self.mcp()
+        client.send("tools/call", {"name": "request_access", "arguments": {"items": ["Bank"], "reason": "x"}, "_meta": CURRENT}, id="slow")
+        end = time.time() + 5
+        while not self.questions() and time.time() < end: time.sleep(0.02)
+        self.assertFalse(client.call("search_items", query="stripe")[0], "a search waited for the window")
+        client.send("notifications/cancelled", {"requestId": "slow"})
+        # Sooner than the window would close by itself, and without an answer to the cancelled call.
+        self.put("answer", "session")
+        started = time.time()
+        self.assertFalse(client.call("request_access", items=["Registry token"], reason="x")[0])
+        self.assertLess(time.time() - started, 1.5)
+
+    def test_a_sandbox_is_named_as_the_reason(self):
+        done = subprocess.run(["sandbox-exec", "-p", "(version 1)(allow default)(deny network*)", CLI, "search", "x"], env=self.env, capture_output=True, text=True)
+        self.assertIn("outside the sandbox", done.stderr)
+
+    def test_mcp_ends_with_its_client(self):
+        client = McpClient(self.env)
+        client.send("tools/call", {"name": "request_access", "arguments": {"items": ["Bank"], "reason": "x"}, "_meta": CURRENT}, id=1)
+        self.assertEqual(client.close(), 0)
 
 
 if __name__ == "__main__":
