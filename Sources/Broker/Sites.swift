@@ -428,10 +428,11 @@ public final class Sites {
 
     // MARK: The extension
 
-    /// False while another browser is connected.
-    func attach(_ new: SiteLink) -> Bool {
+    /// False while another browser is connected. The greeting goes out before any task can.
+    func attach(_ new: SiteLink, greeting: JSON? = nil) -> Bool {
         lock.lock()
         guard link == nil else { lock.unlock(); return false }
+        if let greeting { new.send(greeting) }
         link = new
         lock.broadcast()
         lock.unlock()

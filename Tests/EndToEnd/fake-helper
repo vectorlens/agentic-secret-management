@@ -3,12 +3,31 @@
 import json, os, struct, sys, time
 
 here = os.path.dirname(os.path.abspath(__file__))
-VAULTS = [{"id": "v1", "name": "Development", "version": 1}, {"id": "v2", "name": "Home", "version": 1}]
+VAULTS = [{"id": "v1", "name": "Development", "version": 1, "personal": False}, {"id": "v2", "name": "Home", "version": 1, "personal": True}]
 ITEMS = {
     "v1": [{"id": "i1", "title": "Stripe key", "category": "ApiCredentials", "websites": [], "tags": []},
            {"id": "i2", "title": "Registry token", "category": "Login", "websites": [], "tags": []}],
     "v2": [{"id": "h1", "title": "Bank", "category": "Login", "websites": [], "tags": []}],
 }
+
+# `website` next to it holds the address of a site to sign in to.
+if os.path.exists(here + "/website"):
+    ITEMS["v1"].append({"id": "s1", "title": "Shop", "category": "Login", "tags": [], "websites": [{"url": open(here + "/website").read(), "fill": "site"}]})
+VALUES = {"s1": {"username": "alice@example.com", "password": "Example-123!", "otp": "246810"}}
+
+def site(method, asked):
+    """Signing in and saving. What is saved goes to the file `saved`."""
+    values = VALUES.get(asked.get("item"), {})
+    if method == "login": return {"username": values.get("username", ""), "hasCode": False, "unconfirmed": False}
+    if method == "signInValue": return values.get(asked["kind"], "")
+    if method == "checkSecret": return False
+    if method == "code": return "246810"
+    with open(here + "/saved", "a") as file: file.write(json.dumps({k: v for k, v in asked.items() if k != "id"}) + "\n")
+    if method == "createLogin":
+        VALUES["n1"] = {"username": asked["username"], "password": "Generated-123456"}
+        ITEMS[asked["vault"]].append({"id": "n1", "title": asked["title"], "category": "Login", "tags": [], "websites": [{"url": asked["website"], "fill": "site"}]})
+        return "n1"
+    return {"storeSecret": {"reference": "op://v1/s1/f9"}, "addCode": "c1"}.get(method, True)
 
 def read(count):
     data = sys.stdin.buffer.read(count)
@@ -27,6 +46,7 @@ while True:
     elif method == "item":
         item = next(i for i in ITEMS[asked["vault"]] if i["id"] == asked["item"])
         reply["result"] = {**item, "fields": [{"id": "f1", "label": "credential", "type": "Concealed"}], "files": []}
+    elif method != "resolve": reply["result"] = site(method, asked)
     else:
         reply["result"] = [{"reference": r, "error": "no such field"} if r.endswith("/nope") else
                            {"reference": r, "value": "s3cret-" + r.split("/")[3]} for r in asked["references"]]

@@ -1,5 +1,6 @@
 import AppKit
 import Broker
+import SwiftUI
 
 /// Sample approval windows as pictures, to check the layout in each language without clicking.
 func drawWindows(into folder: String) {
@@ -17,9 +18,35 @@ func drawWindows(into folder: String) {
         ("several", Question(caller: caller, action: .access, items: [stripe, registry])),
         ("bare", Question(caller: bare, action: .read, items: [stripe])),
     ] {
-        let window = ApprovalWindow.window(for: question).0
-        window.layout()
-        guard let view = window.window.contentView, let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
+        draw(ApprovalWindow.window(for: question).0, name)
+    }
+    func site(_ kind: SiteQuestion.Kind, _ details: [SiteQuestion.Detail], _ choices: [(String, String)], suggested: Int?) -> SiteQuestion {
+        let choices = choices.enumerated().map { SiteQuestion.Choice(id: "\($0)", label: $1.0, vault: $1.1) }
+        return SiteQuestion(
+            kind: kind, caller: caller, address: "shop.example.com/login", reason: "Check the last orders in the shop's panel", details: details, choices: choices, suggested: suggested.map(String.init))
+    }
+    for (name, question) in [
+        ("login", site(.login, [], [("Shop panel (anna@example.com)", "Work")], suggested: 0)),
+        ("accounts", site(.login, [], [("Shop panel (anna@example.com)", "Work"), ("Shop panel (office@example.com)", "Work")], suggested: nil)),
+        ("signup", site(.createAccount, [.username("anna@example.com"), .personal(["Anna", "Example Ltd"])], [("Shop panel", "Work"), ("Shop panel", "Personal")], suggested: 1)),
+        ("key", site(.saveSecret, [.clicks(["Create token", "Confirm"]), .overwrites("token")], [("Shop panel", "Work")], suggested: 0)),
+    ] { draw(siteWindow(for: question).0, name) }
+    for step in Setup.Step.allCases {
+        let view = NSHostingView(rootView: SetupView(setup: Setup(sample: step), finish: {}).background(Color(nsColor: .windowBackgroundColor)))
+        view.setFrameSize(view.fittingSize)
+        // Controls look switched off outside a window.
+        let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = view
+        draw(view, "setup-\(step.rawValue + 1)")
+    }
+
+    func draw(_ alert: NSAlert, _ name: String) {
+        alert.layout()
+        if let view = alert.window.contentView { draw(view, name) }
+    }
+    func draw(_ view: NSView, _ name: String) {
+        view.layoutSubtreeIfNeeded()
+        guard let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: image)
         try? image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(folder)/\(name).png"))
     }

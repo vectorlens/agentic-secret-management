@@ -37,10 +37,10 @@ export const onlyIn = (language: string, home: string): string => {
   return copy;
 };
 
-/** Chromium with a fresh profile, the built extension and a relay to the app's socket. */
-export const startBrowser = async (home: string, socket: string, extension = built) => {
+/** Chromium with a fresh profile, the built extension and a relay to the app's socket: a stand-in, unless given. */
+export const startBrowser = async (home: string, socket: string, extension = built, relayCommand?: string[]) => {
   const relay = join(home, "relay");
-  const command = [process.execPath, join(import.meta.dirname, "relay.ts"), socket];
+  const command = relayCommand ?? [process.execPath, join(import.meta.dirname, "relay.ts"), socket];
   writeFileSync(relay, `#!/bin/sh\nexec ${command.map((part) => `'${part}'`).join(" ")}\n`, { mode: 0o700 });
   const profile = join(home, "profile");
   mkdirSync(join(profile, "NativeMessagingHosts"), { recursive: true });

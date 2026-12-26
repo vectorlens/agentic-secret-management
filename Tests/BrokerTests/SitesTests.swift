@@ -56,7 +56,7 @@ final class FakeExtension: SiteLink {
     func first(_ matches: (JSON) -> Bool) -> JSON? {
         condition.lock()
         defer { condition.unlock() }
-        let deadline = Date() + 3
+        let deadline = Date() + 10
         while true {
             if let found = sent.first(where: matches) { return found }
             if !condition.wait(until: deadline) { return nil }
@@ -78,7 +78,7 @@ final class Browsing: Approver {
     init(_ answers: SiteAnswer..., connected: Bool = true) throws {
         self.answers = answers
         journal = try Journal(folder: NSTemporaryDirectory() + "keychaperone-" + UUID().uuidString)
-        sites = Sites(source: source, gate: Gate(approver: self), journal: journal, vaultMemory: .init(load: { nil }, save: { _ in }), limits: .init(patience: 0.3, connecting: 0.2), wakeBrowser: {})
+        sites = Sites(source: source, gate: Gate(approver: self), journal: journal, vaultMemory: .init(load: { nil }, save: { _ in }), limits: .init(patience: 0.2, connecting: 0.2), wakeBrowser: {})
         if connected { #expect(sites.attach(link)) }
     }
 
@@ -90,8 +90,12 @@ final class Browsing: Approver {
         return .none
     }
 
-    func start(_ request: SiteRequest) throws -> (id: String, status: JSON) {
-        guard case .task(let id, let status) = try sites.answer(request, caller) else { throw SourceError("no task") }
+    /// With `answered`, returns once the person's answer has had its effect, however slow this Mac is right now.
+    func start(_ request: SiteRequest, answered: Bool = true) throws -> (id: String, status: JSON) {
+        guard case .task(let id, var status) = try sites.answer(request, caller) else { throw SourceError("no task") }
+        for _ in 0..<50 where answered && status == ["status": "awaiting_approval"] {
+            if case .task(_, let next) = try sites.answer(.wait(task: id), caller) { status = next }
+        }
         return (id, status)
     }
 
@@ -119,7 +123,8 @@ final class Browsing: Approver {
 private let page = SitePage(url: "https://example.com/login", reason: "check the orders")
 private let key: JSON = "sk-test-0123456789abcdef"
 
-@Suite struct Websites {
+/// One at a time: these tests block their threads, and together they would leave none for the work they wait for.
+@Suite(.serialized) struct Websites {
     @Test func aPasswordGoesOnlyToTheSavedSiteWhileTheWindowIsOpen() throws {
         let browsing = try Browsing(.chosen("shop"))
         let (task, status) = try browsing.start(.login(page, account: nil))
@@ -247,7 +252,7 @@ private let key: JSON = "sk-test-0123456789abcdef"
 
     @Test func aDisconnectClosesTheQuestion() throws {
         let browsing = try Browsing()
-        let task = try browsing.start(.login(page, account: nil)).id
+        let task = try browsing.start(.login(page, account: nil), answered: false).id
         browsing.sites.detach(browsing.link)
         guard case .task(_, let status) = try browsing.sites.answer(.wait(task: task), caller) else { return }
         #expect(status["status"] == "failed")
@@ -261,7 +266,7 @@ private let key: JSON = "sk-test-0123456789abcdef"
 
     @Test func sixTasksAtOnceAreTooMany() throws {
         let browsing = try Browsing()
-        for _ in 0..<5 { _ = try browsing.start(.login(page, account: nil)) }
+        for _ in 0..<5 { _ = try browsing.start(.login(page, account: nil), answered: false) }
         #expect(throws: SourceError.self) { try browsing.start(.login(page, account: nil)) }
     }
 }

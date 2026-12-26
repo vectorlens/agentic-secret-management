@@ -34,58 +34,87 @@ let only = open(folder.path + "/lock", O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
 if flock(only, LOCK_EX | LOCK_NB) != 0 { exit(0) }
 
 final class Delegate: NSObject, NSApplicationDelegate {
-    private var server: Server?
-    private var menu: MenuBar?
+    private let journal: Journal
+    private let gate = Gate(approver: ApprovalWindow())
+    private var menu: MenuBar!
+    private var core: Core?
+    private var setup: SetupWindow?
+
+    override init() {
+        do { journal = try Journal(folder: folder.journal) } catch { stop(error.localizedDescription) }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        do {
-            let journal = try Journal(folder: folder.journal)
-            let gate = Gate(approver: ApprovalWindow())
-            let menu = MenuBar(journal: journal, gate: gate, changeAccount: Self.changeAccount)
-            self.menu = menu
-            if Settings.load().account == nil { Self.changeAccount() }
-            guard let account = Settings.load().account else {
-                menu.problem = t("Choose a 1Password account")
-                return
-            }
-            let helpers = Bundle.main.bundleURL.appending(path: "Contents/Helpers").path
-            guard let client = codeHash(ofFile: "\(helpers)/\(Product.command)") else { stop(t("The app is damaged. Install it again.")) }
-            let server = Server(
-                source: OnePassword(helper: "\(helpers)/\(Product.command)-1password", account: account), gate: gate, journal: journal,
-                recogniser: Recogniser(), client: client, socket: folder.socket)
-            self.server = server
-            Thread.detachNewThread {
-                do { try server.listen() } catch {
-                    log.error("socket failed: \(error)")
-                    DispatchQueue.main.async { menu.problem = t("Commands cannot reach the app. Quit it and open it again.") }
-                }
-            }
-        } catch { stop(error.localizedDescription) }
+        NSApp.mainMenu = editMenu()
+        menu = MenuBar(journal: journal, gate: gate, openSetup: { [weak self] in self?.openSetup() })
+        let settings = Settings.load()
+        if let account = settings.account { start(Core.source(account)) } else { menu.problem = t("Not set up yet") }
+        if settings.usesBrowser == true { do { try BrowserFiles.install() } catch { log.error("cannot update the extension: \(error)") } }
+        if settings.account == nil || settings.isSetUp == nil { openSetup() }
+    }
+
+    /// Opening the app again while it runs, which people do when they see no window.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        openSetup()
+        return false
+    }
+
+    private func start(_ source: OnePassword) {
+        core = Core(source: source, gate: gate, journal: journal) { [weak self] in
+            self?.menu.problem = t("Commands cannot reach the app. Quit it and open it again.")
+        }
+        menu.problem = nil
+    }
+
+    private func openSetup() {
+        if let setup { return setup.show() }
+        let steps = Setup(journal: journal, isChromeConnected: { [weak self] in self?.core?.sites.isConnected ?? false }) { [weak self] in self?.use($0, $1) }
+        if core != nil { steps.accountWorks() }
+        let window = SetupWindow(steps) { [weak self] in self?.setup = nil }
+        setup = window
+        window.show()
+    }
+
+    /// Everything is built around one account, so a change starts the app again.
+    private func use(_ account: String, _ source: OnePassword) {
+        let isChange = core != nil
+        if isChange, account == Settings.load().account { return }
+        do { try Settings.change { $0.account = account } } catch { stop(error.localizedDescription) }
+        guard isChange else { return start(source) }
+        let opener = Process()
+        opener.executableURL = URL(fileURLWithPath: "/bin/sh")
+        opener.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; open \"$2\"", "sh", "\(getpid())", Bundle.main.bundlePath]
+        try? opener.run()
+        NSApp.terminate(nil)
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let server else { return .terminateNow }
+        guard let core else { return .terminateNow }
         DispatchQueue.global().async {
-            server.drain(for: 5)
+            core.drain()
             DispatchQueue.main.async { sender.reply(toApplicationShouldTerminate: true) }
         }
         return .terminateLater
     }
+}
 
-    /// Everything is built around one account, so a change starts the app again.
-    private static func changeAccount() {
-        var settings = Settings.load()
-        guard let account = askForAccount(current: settings.account), account != settings.account else { return }
-        let isFirst = settings.account == nil
-        settings.account = account
-        do { try settings.save() } catch { stop(error.localizedDescription) }
-        if isFirst { return }
-        let opener = Process()
-        opener.executableURL = URL(fileURLWithPath: "/bin/sh")
-        opener.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; open -g \"$2\"", "sh", "\(getpid())", Bundle.main.bundlePath]
-        try? opener.run()
-        NSApp.terminate(nil)
+/// Without it, copy and paste do not work in the setup window's text field.
+private func editMenu() -> NSMenu {
+    let app = NSMenu()
+    app.addItem(withTitle: t("Quit %@", Product.name), action: #selector(NSApplication.terminate), keyEquivalent: "q")
+    let edit = NSMenu(title: t("Edit"))
+    edit.addItem(withTitle: t("Cut"), action: #selector(NSText.cut), keyEquivalent: "x")
+    edit.addItem(withTitle: t("Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+    edit.addItem(withTitle: t("Paste"), action: #selector(NSText.paste), keyEquivalent: "v")
+    edit.addItem(withTitle: t("Select All"), action: #selector(NSText.selectAll), keyEquivalent: "a")
+    edit.addItem(withTitle: t("Close"), action: #selector(NSWindow.performClose), keyEquivalent: "w")
+    let menu = NSMenu()
+    for submenu in [app, edit] {
+        let item = NSMenuItem(title: submenu.title, action: nil, keyEquivalent: "")
+        item.submenu = submenu
+        menu.addItem(item)
     }
+    return menu
 }
 
 let terminated = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)

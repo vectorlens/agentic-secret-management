@@ -8,6 +8,7 @@ public final class BrowserPort {
     /// Says who may connect. Returns what is wrong, or nil.
     public typealias Doorman = (_ relay: pid_t, _ codeHash: Data?) -> String?
 
+    private static let hello: JSON = ["type": "hello", "protocol": 1]
     private static let largestFrame = 1 << 20
 
     private let sites: Sites
@@ -38,17 +39,20 @@ public final class BrowserPort {
         guard let hello = try? Wire.receive(JSON.self, from: connection, limit: Self.largestFrame), hello["type"] == "hello" else { return }
         let link = Link(connection)
         guard hello["protocol"] == 1 else { return link.send(["type": "refused", "reason": "version"]) }
+        if let extensionVersion, let version = hello["version"]?.string, version != extensionVersion, lock.withLock({ defer { reloaded = true }; return !reloaded }) {
+            // Tasks wait for the new version, which connects by itself.
+            link.send(Self.hello)
+            link.send(["type": "reload"])
+            while (try? Wire.receive(JSON.self, from: connection, limit: Self.largestFrame)) != nil {}
+            return
+        }
         // The previous connection may be about to end, for example when the extension restarts.
         let deadline = Date() + 3
-        while !sites.attach(link) {
+        while !sites.attach(link, greeting: Self.hello) {
             if Date() > deadline { return link.send(["type": "refused", "reason": "busy"]) }
             usleep(100_000)
         }
         defer { sites.detach(link) }
-        link.send(["type": "hello", "protocol": 1])
-        if let extensionVersion, let version = hello["version"]?.string, version != extensionVersion, lock.withLock({ defer { reloaded = true }; return !reloaded }) {
-            link.send(["type": "reload"])
-        }
         Wire.setTimeout(connection, seconds: 0)
         var time = timeval(tv_sec: 10, tv_usec: 0)
         setsockopt(connection, SOL_SOCKET, SO_SNDTIMEO, &time, socklen_t(MemoryLayout<timeval>.size))
@@ -71,11 +75,31 @@ public final class BrowserPort {
 
 /// A browser the extension may run in.
 public struct Browser {
-    var name: String
+    public var name: String
+    public var bundle: String
+    /// Under the person's Application Support.
+    var hosts: String
     var requirement: String
 
     public static let chrome = Browser(
-        name: "Chrome", requirement: "anchor apple generic and certificate leaf[subject.OU] = \"EQHXZ8M8AV\" and identifier \"com.google.Chrome\"")
+        name: "Chrome", bundle: "com.google.Chrome", hosts: "Google/Chrome/NativeMessagingHosts",
+        requirement: "anchor apple generic and certificate leaf[subject.OU] = \"EQHXZ8M8AV\" and identifier \"com.google.Chrome\"")
+
+    /// Lets the browser start the relay for our extension and nobody else's.
+    public func register(relay: String, extensionID: String) throws {
+        let folder = NSHomeDirectory() + "/Library/Application Support/" + hosts
+        let manifest: JSON = [
+            "name": .string(Product.identifier), "description": .string(Product.name), "type": "stdio",
+            "path": .string(relay), "allowed_origins": [.string("chrome-extension://\(extensionID)/")],
+        ]
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        let data = try encoder.encode(manifest)
+        let path = "\(folder)/\(Product.identifier).json"
+        if FileManager.default.contents(atPath: path) == data { return }
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        try data.write(to: URL(fileURLWithPath: path), options: .atomic)
+    }
 
     /// Any program can start a genuine browser with its own copy of the extension; these are the ways to do it.
     private static let suspicious = ["--user-data-dir", "--load-extension", "--disable-extensions-except", "--remote-debugging-", "--extensions-on-chrome-urls"]
