@@ -2,12 +2,13 @@
 
 - One app process (Swift) owns approvals, rules, the journal and access to the password manager. The command line, the MCP server and the browser extension are clients of it.
 - `docs/browser-protocol.md` is the contract between the extension and the app. Change it in the same commit as the code on both sides.
-- The product name lives in one constant per language. It may still change.
+- The product name lives in one constant per language.
 - The interface is in English; other languages are translations.
 - No secret value in logs, errors, the journal, process arguments or anything an agent can read.
 - No names, vaults, domains or data of real users in code, tests, examples or commit messages.
 - 1Password is the first source of secrets, behind an interface, through its official SDK. Types from it stay inside that module.
 - Tests use hand-written fakes, not mocks.
+- The history is meant to be public: no secrets, private names or internal notes in commits, pull requests or files.
 - `main` stays releasable. Work in a separate worktree; merge pull requests with rebase only.
 - `scripts/test.sh` before every commit. After a change to a window, look at it: `Keychaperone --draw-windows <folder>` draws samples without showing anything.
 - `design/icon.svg` is a full square on purpose: with rounded corners or a margin, macOS 26 and later add a gloss that blurs the key. `Resources/AppIcon.icns` is made from it.
