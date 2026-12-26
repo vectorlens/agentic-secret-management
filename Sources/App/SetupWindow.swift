@@ -119,7 +119,7 @@ private struct StepView: View {
     private var title: String {
         switch step {
         case .onePassword: t("Connect 1Password")
-        case .claude: t("Add to Claude Code")
+        case .agents: t("Connect your agents")
         case .chrome: t("Let agents sign in to websites")
         case .tryIt: t("Try it")
         }
@@ -128,7 +128,7 @@ private struct StepView: View {
     private var summary: String {
         switch step {
         case .onePassword: isDone ? setup.accountName : ""
-        case .claude: isDone ? t("every project") : ""
+        case .agents: Integration.all.filter { setup.connected.contains($0.agent) }.map(\.title).joined(separator: ", ")
         case .chrome: isDone ? "Chrome" : setup.isChromeSkipped ? t("skipped") : t("optional")
         case .tryIt: ""
         }
@@ -137,7 +137,7 @@ private struct StepView: View {
     @ViewBuilder private var content: some View {
         switch step {
         case .onePassword: onePassword
-        case .claude: claude
+        case .agents: agents
         case .chrome: chrome
         case .tryIt: tryIt
         }
@@ -163,14 +163,30 @@ private struct StepView: View {
         Problem(setup.accountProblem)
     }
 
-    @ViewBuilder private var claude: some View {
-        Text(t("Works in the terminal and in the Claude desktop app. New conversations will have it; ones that are open now will not."))
-        HStack(spacing: 12) {
-            MainButton(setup.hasClaude ? t("Add again") : t("Add to Claude Code"), isMain: isCurrent, action: setup.addToClaude).disabled(setup.isAddingToClaude)
-            if setup.isAddingToClaude { Waiting(t("A few seconds")) }
+    @ViewBuilder private var agents: some View {
+        Text(t("Only the agents you connect here can ask for your passwords and keys. Every other program is turned away."))
+            .fixedSize(horizontal: false, vertical: true)
+        ForEach(Integration.all, id: \.agent) { integration in
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(integration.title).fontWeight(.medium)
+                    Text(integration.agent == "Codex" ? t("terminal and the ChatGPT app") : t("terminal and the Claude app")).font(.callout).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if setup.agentInProgress == integration.agent { Waiting(t("A few seconds")) }
+                if setup.connected.contains(integration.agent) {
+                    Button(t("Disconnect")) { setup.disconnect(integration) }.disabled(setup.agentInProgress != nil)
+                } else {
+                    MainButton(t("Connect"), isMain: isCurrent && integration.agent == Integration.all[0].agent) { setup.connect(integration) }.disabled(setup.agentInProgress != nil)
+                }
+            }
+            if let problem = setup.agentProblem, problem.agent == integration.agent {
+                Problem(problem.text)
+                Link(t("Get %@", integration.title), destination: integration.website)
+            }
         }
-        Problem(setup.claudeProblem)
-        if setup.claudeProblem != nil { Link(t("Get Claude Code"), destination: URL(string: "https://claude.com/product/claude-code")!) }
+        Text(t("New conversations will have it; ones that are open now will not. Disconnecting works at once."))
+            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder private var chrome: some View {
@@ -209,7 +225,7 @@ private struct StepView: View {
     }
 
     @ViewBuilder private var tryIt: some View {
-        Text(t("Open a new conversation in Claude Code and ask for something that needs a key or a password. For example:"))
+        Text(t("Open a new conversation with your agent and ask for something that needs a key or a password. For example:"))
         Prompt(t("Which API keys do I have in 1Password? Show me the names."))
         Prompt(t("Run the tests here with the API key from my 1Password."))
         if setup.hasChrome { Prompt(t("Sign me in to GitHub in Chrome.")) }

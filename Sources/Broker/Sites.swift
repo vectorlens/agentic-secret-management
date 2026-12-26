@@ -89,6 +89,8 @@ public final class Sites {
         var login: SavedLogin?
         var entry: Entry
         var isGone = false
+        /// The person disconnected the agent.
+        var isEnded = false
 
         init(_ caller: Caller, _ page: Address, _ reason: String, _ link: SiteLink, _ action: Action) {
             (self.caller, self.page, self.link) = (caller, page, link)
@@ -228,6 +230,18 @@ public final class Sites {
         if login.details.unconfirmed, status == "submitted" { try source.confirmLogin(login.item) }
         synced { task.status = ["status": "account_confirmed"] }
         return .task(id: task.id, ["status": "account_confirmed"])
+    }
+
+    /// A save in progress still goes through, since the site may already have changed.
+    func endTasks(of agent: String) {
+        synced {
+            for task in tasks.values where task.caller.agent == agent {
+                task.isEnded = true
+                guard let window = task.window, window.outcome == nil else { continue }
+                window.outcome = Self.ended
+                window.ended.signal()
+            }
+        }
     }
 
     private func connected() -> SiteLink? {
@@ -423,17 +437,19 @@ public final class Sites {
 
     private static let disconnected: [String: JSON] = ["status": "failed", "message": "the browser disconnected; ask again"]
 
-    private func isOver(_ task: Task) -> Bool { !synced { link === task.link } || !task.caller.process.isRunning }
+    private static let ended: [String: JSON] = ["status": "failed", "message": "the person disconnected this agent"]
+
+    private func isOver(_ task: Task) -> Bool { !synced { link === task.link && !task.isEnded } || !task.caller.process.isRunning }
 
     private func open(_ task: Task, _ kind: Window.Kind, _ start: [String: JSON]) throws -> [String: JSON] { try open(task, Window(kind, task.link), start) }
 
     /// Returns when the extension is done with the window, or can no longer be.
     private func open(_ task: Task, _ window: Window, _ start: [String: JSON]) throws -> [String: JSON] {
         guard synced({
-            guard link === task.link else { return false }
+            guard link === task.link, !task.isEnded else { return false }
             task.window = window
             return true
-        }) else { return Self.disconnected }
+        }) else { return synced { task.isEnded } ? Self.ended : Self.disconnected }
         var message = start
         (message["type"], message["taskId"], message["url"]) = ("start", .string(task.id), .string(task.page.text))
         task.link.send(.object(message))

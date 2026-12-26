@@ -18,6 +18,11 @@ struct FileApprover: Approver {
             case "vault": return .allowed(.vaults, .session)
             case "everything": return .allowed(.everything, .hours(1))
             case "no": return .denied
+            // Allowed, but the agent was disconnected while the window was open.
+            case "disconnect":
+                server.disconnect(agent.name)
+                DispatchQueue.global().asyncAfter(deadline: .now() + 1) { admission.admit(agent.name) }
+                return .allowed(.items, .session)
             default: usleep(20_000)
             }
         }
@@ -59,5 +64,7 @@ if CommandLine.arguments.count > 4 {
     let port = BrowserPort(sites: sites, socket: folder.browserSocket, extensionVersion: nil) { _, hash in hash == relay ? nil : "not the relay" }
     Thread.detachNewThread { try? port.listen() }
 }
-let server = Server(source: source, gate: gate, journal: journal, sites: sites, recogniser: Recogniser(agents: [agent]), client: codeHash(ofFile: cli)!, socket: folder.socket)
+/// With `strangers` in the folder, nobody has connected the agent.
+let admission = Admission(FileManager.default.fileExists(atPath: folder.path + "/strangers") ? [] : [agent.name])
+let server = Server(source: source, gate: gate, journal: journal, sites: sites, recogniser: Recogniser(agents: [agent]), admission: admission, client: codeHash(ofFile: cli)!, socket: folder.socket)
 try server.listen()

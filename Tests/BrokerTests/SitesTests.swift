@@ -142,6 +142,25 @@ private let key: JSON = "sk-test-0123456789abcdef"
         #expect(entry.note == "password to https://example.com; otp to https://example.com; submitted")
     }
 
+    @Test func disconnectingTheAgentEndsItsWindow() throws {
+        let browsing = try Browsing(.chosen("shop"))
+        let task = try browsing.start(.login(page, account: nil)).id
+        browsing.sites.endTasks(of: "Someone else")
+        #expect(browsing.secret(task, "password") == "value")
+        browsing.sites.endTasks(of: caller.agent)
+        #expect(try browsing.finish(task, ["status": "submitted"])["message"] == "the person disconnected this agent")
+        #expect(browsing.secret(task, "password") == "absent")
+    }
+
+    @Test func disconnectingTheAgentClosesItsQuestion() throws {
+        let browsing = try Browsing()
+        let task = try browsing.start(.login(page, account: nil), answered: false).id
+        while browsing.asked.isEmpty { usleep(10_000) }
+        browsing.sites.endTasks(of: caller.agent)
+        #expect(try browsing.finish(task, ["status": "submitted"]) == ["status": "unanswered"])
+        #expect(browsing.link.starts == 0)
+    }
+
     @Test func aPasswordIsReadThreeTimesAtMost() throws {
         let browsing = try Browsing(.chosen("shop"))
         let task = try browsing.start(.login(page, account: nil)).id
