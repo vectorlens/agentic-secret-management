@@ -4,7 +4,7 @@ public enum Product {
     public static let name = "Keychaperone"
     public static let command = "keychaperone"
     public static let identifier = "dev.keychaperone"
-    public static let version = "0.1.0"
+    public static let version = "0.2.0"
 }
 
 public struct Folder {

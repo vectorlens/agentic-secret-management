@@ -83,7 +83,7 @@ type Outcome =
   | { status: "site_mismatch"; origin: string }
   | { status: "failed"; message: string }
   | { status: "not_saved"; message: string }
-  | { status: "two_factor_on"; recovery_codes: "saved" | "not_found" }
+  | { status: "two_factor_on"; recovery_codes: "saved" | "not_found"; codes_file?: "removed" | "left" }
   | { status: "two_factor_unfinished"; message: string }
   | { status: "recovery_codes_saved"; count: number };
 ```
@@ -92,6 +92,8 @@ type Outcome =
 - `reload` comes right after the app's `hello` when the files on disk are a newer version of the extension, at most once per version. The extension reloads itself as soon as no task is running.
 - Without a `prefix` the person picks the key even when only one shows up, and may say that it is not the one: the first may be the key's ID.
 - In `twoFactor`, only what shows up after the code was sent counts as recovery codes, and a page that offers the set-up again means that the code was refused.
+- In `twoFactor` and `recoveryCodes`, `needSecret` for the password is sent at most once, and only for a page with one password field and nothing else to fill in.
+- `codes_file` is there when one of `finishClicks` made the site download a file with the recovery codes. The extension deletes only the first file that comes from that site within 10 s of its own press. `left`: it could not.
 - `recoveryCodes` as a mode saves the recovery codes of an account that already has two-factor sign-in on.
 - `start` is sent only after the person approved, and for `signup` only after the new password is saved.
 - `finished` is sent exactly once per task. After it, the app gives that task no more secrets.
@@ -133,6 +135,7 @@ The app decides; the extension only reports addresses. Checked for every secret 
 - The form must send to that same host, to its subdomain when the item's autofill setting allows it, or to any other address saved in the same item.
 - When signing in, a one-time code is given only after the password in the same task.
 - Per task: 20 usernames, 3 passwords, 3 codes, and a new two-factor code once.
+- When turning on two-factor sign-in or saving recovery codes: the password once, and never after a new two-factor secret has been saved, because it could then confirm turning the protection off.
 
 ## Reading and writing 1Password
 

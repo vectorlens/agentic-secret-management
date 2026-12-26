@@ -37,6 +37,9 @@ const twoFactor = (setup: string, next = "/2fa/codes"): string =>
       <form method="post" action="/2fa/confirm"><input type="hidden" name="next" value="${next}">
         <label>Kod z aplikacji <input name="code" inputmode="numeric"></label><button>Potwierdź</button></form></div>`);
 
+/** Without the other forms that the usual layout has on every page. */
+const bare = (body: string): string => `<!doctype html><meta charset="utf-8"><title>Sklep</title>${body}`;
+
 const PAGES: Record<string, string> = {
   "/login": oneStep("/login"),
   "/two-step": layout(`<form method="post" action="/two-step/password">
@@ -83,9 +86,14 @@ const PAGES: Record<string, string> = {
   "/2fa/none": twoFactor(`<p>Zeskanuj kod w aplikacji mobilnej.</p>`),
   "/2fa/guided": twoFactor(QR_SVG, "/2fa/accepted"),
   "/2fa/accepted": layout(`<p id="step">Kod przyjęty</p><button type="button" onclick="this.remove(); codes.hidden = false">Kontynuuj</button>
+    <style>#codes li { display: inline-block }</style>
     <div id="codes" hidden><ul>${RECOVERY.map((code) => `<li>${code}</li>`).join("")}</ul>
-    <button type="button" onclick="last.disabled = false">Pobierz</button>
+    <button type="button" onclick="last.disabled = false; location.href = '/2fa/codes.txt'">Pobierz</button>
     <button type="button" id="last" disabled onclick="setTimeout(() => fetch('/2fa/done', {method: 'POST'}), 1000)">Zapisałem kody</button></div>`),
+  "/2fa/access": bare(`<h1>Potwierdź dostęp</h1><form method="post" action="/2fa/access">
+    <input name="password" type="password" autocomplete="current-password"><button>Dalej</button></form>`),
+  "/2fa/settings": bare(`<form method="post" action="/2fa/access"><label>Nowy e-mail <input name="email" type="email"></label>
+    <input name="password" type="password" autocomplete="current-password"><button>Zmień e-mail</button></form>`),
   "/2fa/plain": twoFactor(QR_SVG, "/account"),
   "/2fa/codes": layout(`<h1>Zapisz kody</h1><ol>${RECOVERY.map((code) => `<li>${code}</li>`).join("")}</ol>
     <a href="/account" onclick="fetch('/2fa/done', {method: 'POST', keepalive: true})">Zapisałem kody</a>
@@ -119,6 +127,7 @@ export const startSite = async (): Promise<Site> => {
     "/register-checked": () => "/mail-code",
     "/mail-code": () => "/account",
     "/2fa/confirm": (form) => (form["code"] === OTP ? form["next"]! : "/2fa"),
+    "/2fa/access": (form) => (form["password"] === PASSWORD ? "/2fa/guided" : "/2fa/access"),
     "/2fa/disable": () => "/account",
     "/2fa/done": () => "/account",
   };
@@ -140,6 +149,10 @@ export const startSite = async (): Promise<Site> => {
     if (path === "/moved") {
       response.writeHead(302, { location: `http://127.0.0.1:${port()}/login` });
       return response.end();
+    }
+    if (path === "/2fa/codes.txt") {
+      response.writeHead(200, { "content-type": "text/plain", "content-disposition": 'attachment; filename="codes.txt"' });
+      return response.end(RECOVERY.join("\n"));
     }
     if (path === "/qr.svg") {
       response.writeHead(200, { "content-type": "image/svg+xml" });

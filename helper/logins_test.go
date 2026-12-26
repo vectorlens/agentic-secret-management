@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/1password/onepassword-sdk-go"
@@ -63,5 +64,18 @@ func TestOnlyAnUnconfirmedCodeIsReplaced(t *testing.T) {
 	savedField(item, id).Title = confirmedCode
 	if _, err := putCode(&item, "three"); err == nil {
 		t.Error("replaced a working code")
+	}
+}
+
+func TestAForgottenConnectionIsMadeAgain(t *testing.T) {
+	for err, ended := range map[error]bool{
+		nil: false, errors.New("invalid client id"): true, &onepassword.DesktopSessionExpiredError{}: true, errors.New("item not found"): false,
+	} {
+		if hasEnded(err) != ended {
+			t.Errorf("%v: %v", err, !ended)
+		}
+		if err != nil && errors.Is(unsure(err), errUnsure) == ended {
+			t.Errorf("%v: wrong about whether it was sent", err)
+		}
 	}
 }

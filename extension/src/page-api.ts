@@ -16,6 +16,8 @@ type PageApi = {
   signupSubmitsTo(): string;
   /** A code from an email, a CAPTCHA or another check stands between the form and the account. */
   waitsForPerson(): boolean;
+  /** The page has a password field and nothing else to fill in. */
+  onlyAsksPassword(): boolean;
   /** Password fields only of the kind that set or change a password. */
   onlySetsPassword(): boolean;
   hasNewPasswordField(): boolean;

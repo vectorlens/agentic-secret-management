@@ -341,7 +341,7 @@ public final class Sites {
         let open = named.filter { !$0.details.hasCode }
         guard !open.isEmpty else { throw SourceError("the saved login already has a two-factor code in 1Password") }
         var details: [SiteQuestion.Detail] = clicks.isEmpty && finishClicks.isEmpty ? [] : [.clicks(clicks + finishClicks)]
-        details.append(.alsoSaves(Self.recoveryCodes))
+        details += [.alsoSaves(Self.recoveryCodes), .passwordIfAsked]
         let login = try pick(task, .enableTwoFactor, open, details)
         let window = Window(.twoFactor(login, site: site), task.link)
         let outcome = try self.open(task, window, ["mode": "twoFactor", "clicks": strings(clicks), "finishClicks": strings(finishClicks)])
@@ -357,7 +357,7 @@ public final class Sites {
 
     private func saveRecoveryCodes(_ task: Task, _ account: String?, _ clicks: [String]) throws -> [String: JSON] {
         let logins = try savedLogins(task, account)
-        let details: [SiteQuestion.Detail] = (clicks.isEmpty ? [] : [.clicks(clicks)]) + [.overwrites(Self.recoveryCodes)]
+        let details: [SiteQuestion.Detail] = (clicks.isEmpty ? [] : [.clicks(clicks)]) + [.overwrites(Self.recoveryCodes), .passwordIfAsked]
         let login = try pick(task, .saveRecoveryCodes, logins, details)
         return try open(task, .recoveryCodes(login), ["mode": "recoveryCodes", "clicks": strings(clicks)])
     }
@@ -524,7 +524,7 @@ public final class Sites {
         ]
         guard let status = reported?["status"]?.string, known.contains(status) else { return nil }
         var outcome: [String: JSON] = ["status": .string(status)]
-        for name in ["page", "origin", "message", "recovery_codes"] {
+        for name in ["page", "origin", "message", "recovery_codes", "codes_file"] {
             if let text = reported?[name]?.string { outcome[name] = .string(line(text, limit: 200)) }
         }
         if let count = reported?["count"]?.int { outcome["count"] = .int(count) }
@@ -549,16 +549,27 @@ public final class Sites {
                     return count < Self.mostReads[kind]!
                 }
                 value = mayRead ? try source.value(kind, of: login.item) : nil
-            case .twoFactor(let login, _):
-                // Only the code of the secret that this very window has just saved, and only once.
-                let field = window.saving.withLock { window.codeField }
-                let mayRead = synced {
-                    guard kind == .otp, field != nil, !window.codeGiven else { return false }
-                    window.codeGiven = true
-                    return true
+            case .twoFactor(let login, _), .recoveryCodes(let login):
+                let (field, isUnknown) = window.saving.withLock { (window.codeField, window.isUnknown) }
+                if kind == .password {
+                    // Once, for a site that asks again who is there. Not after the new secret is saved: from then on
+                    // the password could confirm turning the protection off.
+                    let mayRead = synced {
+                        guard field == nil, !isUnknown, window.reads[.password] == nil else { return false }
+                        window.reads[.password] = 1
+                        return true
+                    }
+                    value = mayRead ? try source.value(.password, of: login.item) : nil
+                } else {
+                    // Only the code of the secret that this very window has just saved, and only once.
+                    let mayRead = synced {
+                        guard kind == .otp, field != nil, !window.codeGiven else { return false }
+                        window.codeGiven = true
+                        return true
+                    }
+                    value = mayRead ? try source.code(field!, of: login.item) : nil
                 }
-                value = mayRead ? try source.code(field!, of: login.item) : nil
-            case .save, .recoveryCodes: value = nil
+            case .save: value = nil
             }
         } catch { return ["status": "failed", "message": "1Password did not give the value"] }
         // The task may have ended while 1Password was answering.
@@ -592,7 +603,7 @@ public final class Sites {
                 let addresses = setupAddresses(list("candidates"), host: page.host)
                 // Guessing wrong here would lock the person out, and they cannot tell two secrets apart either.
                 guard addresses.count == 1 else { return Self.no("the page does not show exactly one two-factor secret") }
-                if let problem = wrongAccount(task, login, site, account(inSetupAddress: addresses[0])) { return Self.no(problem) }
+                if let problem = wrongAccount(task, login, site, account(inSetupAddress: addresses[0], host: page.host)) { return Self.no(problem) }
                 window.codeField = try source.addCode(addresses[0], to: login.item)
                 note(task, "saved two-factor secret")
 

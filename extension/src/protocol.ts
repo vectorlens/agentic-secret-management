@@ -12,6 +12,9 @@ export type SignupProfile = {
   phone?: string;
 };
 
+/** Whether the file that a site made of the recovery codes is gone from the disk. */
+export type CodesFile = "removed" | "left";
+
 export type Outcome =
   /** Sent, and the site moved on to `page`. Whether it signed anyone in is for the agent to check. */
   | { status: "submitted"; page: string }
@@ -22,7 +25,7 @@ export type Outcome =
   | { status: "failed"; message: string }
   /** The buttons may already have been pressed, so a key can exist that is not in 1Password. */
   | { status: "not_saved"; message: string }
-  | { status: "two_factor_on"; recovery_codes: "saved" | "not_found" }
+  | { status: "two_factor_on"; recovery_codes: "saved" | "not_found"; codes_file?: CodesFile }
   /** The secret is in 1Password, but the site has not been seen to turn it on. */
   | { status: "two_factor_unfinished"; message: string }
   | { status: "recovery_codes_saved"; count: number };

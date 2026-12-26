@@ -269,6 +269,20 @@ globalThis.keychaperone ??= (() => {
     return { links: [...new Set(links)], manual: [...new Set(manual)] };
   };
 
+  /** Piece by piece, because innerText runs codes placed side by side (as on GitHub) into one long word. */
+  const textPieces = (): string =>
+    roots()
+      .flatMap((root) => {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        const pieces: string[] = [];
+        while (walker.nextNode()) {
+          const { parentElement, textContent } = walker.currentNode;
+          if (parentElement?.checkVisibility({ visibilityProperty: true })) pieces.push(textContent ?? "");
+        }
+        return pieces;
+      })
+      .join("\n");
+
   const MIN_RECOVERY_CODES = 5;
   /** List numbers and "copy" buttons may stand between two codes. */
   const MAX_GAP = 3;
@@ -283,7 +297,7 @@ globalThis.keychaperone ??= (() => {
     const fields = roots()
       .flatMap((root) => [...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")])
       .filter((field) => field.checkVisibility() && field.type !== "password");
-    for (const text of [...visibleTexts(), fields.map((field) => field.value).join("\n")]) {
+    for (const text of [...visibleTexts(), textPieces(), fields.map((field) => field.value).join("\n")]) {
       const open = new Map<string, { codes: string[]; last: number }>();
       const words = text.replace(/\b(\d{3,5}) (\d{3,5})\b/g, `$1${NARROW}$2`).split(/[^\S\u2009]+/);
       words.forEach((word, position) => {
@@ -343,6 +357,10 @@ globalThis.keychaperone ??= (() => {
     twoFactorSetup,
     recoveryCodes,
     personClicked: () => personClicked,
+    onlyAsksPassword: () =>
+      currentPasswordFields().length === 1 &&
+      inputs().length === 1 &&
+      ![...document.querySelectorAll<HTMLElement>("textarea, select")].some(isUsable),
 
     loginFields: () => ({
       username: usernameField() !== undefined,

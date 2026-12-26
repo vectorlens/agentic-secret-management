@@ -43,14 +43,24 @@ func call[T any](ctx context.Context, o *onePassword, read func(*onepassword.Cli
 		return none, err
 	}
 	result, err := read(client)
-	var expired *onepassword.DesktopSessionExpiredError
-	if !errors.As(err, &expired) {
+	if !hasEnded(err) {
 		return result, err
 	}
 	if client, err = o.connected(ctx, client); err != nil {
 		return none, err
 	}
 	return read(client)
+}
+
+// hasEnded tells whether a new connection helps. When the 1Password app has forgotten the connection altogether, the SDK
+// has only a message for it.
+func hasEnded(err error) bool {
+	var expired *onepassword.DesktopSessionExpiredError
+	if err == nil || errors.As(err, &expired) {
+		return err != nil
+	}
+	message := strings.ToLower(err.Error())
+	return strings.Contains(message, "invalid client id") || strings.Contains(message, "session expired")
 }
 
 func (o *onePassword) vaults(ctx context.Context) ([]vault, error) {

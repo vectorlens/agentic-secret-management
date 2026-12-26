@@ -238,6 +238,9 @@ private let key: JSON = "sk-test-0123456789abcdef"
         let task = try browsing.start(.enableTwoFactor(page, account: nil, clicks: [], finishClicks: [])).id
         func setup(_ origin: String, _ candidates: [JSON]) -> JSON? { browsing.report("twoFactorSetup", task, ["origin": .string(origin), "candidates": .array(candidates)])?["ok"] }
         #expect(browsing.secret(task, "otp") == "absent")
+        #expect(browsing.secret(task, "username") == "absent")
+        #expect(browsing.secret(task, "password") == "value", "the site may ask again who is there")
+        #expect(browsing.secret(task, "password") == "absent")
         #expect(setup("https://evil.net", ["JBSWY3DPEHPK3PXP"]) == false)
         #expect(setup("https://example.com", ["JBSWY3DPEHPK3PXP", "MFRGGZDFMZTWQ2LK"]) == false)
         #expect(setup("https://example.com", ["otpauth://totp/Shop?secret=JBSWY3DPEHPK3PXP", "jbsw y3dp ehpk 3pxp"]) == true)
@@ -248,6 +251,23 @@ private let key: JSON = "sk-test-0123456789abcdef"
         #expect(browsing.source.saved == ["code", "code confirmed"])
     }
 
+    @Test func aSavedTwoFactorSecretEndsTheUseOfThePassword() throws {
+        let browsing = try Browsing(.chosen("shop"))
+        let task = try browsing.start(.enableTwoFactor(page, account: nil, clicks: [], finishClicks: [])).id
+        #expect(browsing.report("twoFactorSetup", task, ["origin": "https://example.com", "candidates": ["JBSWY3DPEHPK3PXP"]])?["ok"] == true)
+        #expect(browsing.secret(task, "password") == "absent", "it could turn the protection off again")
+        #expect(try browsing.finish(task, ["status": "two_factor_on", "recovery_codes": "saved", "codes_file": "left"])["codes_file"] == "left")
+    }
+
+    @Test func recoveryCodesMayNeedThePasswordOnce() throws {
+        let browsing = try Browsing(.chosen("shop"))
+        let task = try browsing.start(.saveRecoveryCodes(page, account: nil, clicks: [])).id
+        #expect(browsing.secret(task, "password", from: "https://evil.net") == "site_mismatch")
+        #expect(browsing.secret(task, "password") == "value")
+        #expect(browsing.secret(task, "password") == "absent")
+        #expect(browsing.secret(task, "otp") == "absent")
+    }
+
     @Test(arguments: [("me@example.com", 1, true), ("somebody", 2, false), ("anna", 1, false)], [true, false])
     func aCodeOfAnotherAccountIsNotSaved(_ expected: (named: String, questions: Int, isSaved: Bool), hasSite: Bool) throws {
         let browsing = try Browsing(.chosen("shop"), .denied)
@@ -255,7 +275,7 @@ private let key: JSON = "sk-test-0123456789abcdef"
         browsing.source.titles["anna"] = "Shop anna"
         browsing.source.usernames["anna"] = "anna"
         let task = try browsing.start(.enableTwoFactor(page, account: "me@example.com", clicks: [], finishClicks: [])).id
-        #expect(browsing.asked[0].details == [.alsoSaves("recovery codes")])
+        #expect(browsing.asked[0].details == [.alsoSaves("recovery codes"), .passwordIfAsked])
         let label = hasSite ? "Shop:\(named)" : named
         let verdict = browsing.report("twoFactorSetup", task, ["origin": "https://example.com", "candidates": [.string("otpauth://totp/\(label)?secret=JBSWY3DPEHPK3PXP&issuer=Shop")]])
         #expect(verdict?["ok"] == .bool(isSaved))

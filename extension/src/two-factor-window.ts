@@ -1,4 +1,5 @@
-import type { App } from "./app.ts";
+import type { App, AskSecret } from "./app.ts";
+import { watchCodesFile } from "./codes-file.ts";
 import type { Outcome } from "./protocol.ts";
 import { createPresser, openGuidedWindow, PATIENCE_MS, POLL_MS, USER_DEADLINE_MS } from "./guided-window.ts";
 import { type Frame, type OwnWindow, sleep } from "./own-window.ts";
@@ -14,6 +15,25 @@ const CODE_PERIOD_S = 30;
 const LATE_IN_PERIOD_S = 22;
 
 /**
+ * Sites ask for the password again before they show the set-up. Given at most once, and never on a page
+ * with anything else to fill in, because a password can also confirm turning the protection off.
+ */
+const createPasswordConfirmation = (window: OwnWindow, askSecret: AskSecret) => {
+  let given = false;
+  return async (main: Frame): Promise<boolean> => {
+    if (given) return false;
+    const submitsTo = await window.run(main, () =>
+      globalThis.keychaperone!.onlyAsksPassword() ? globalThis.keychaperone!.loginFields().submitsTo : null,
+    );
+    if (submitsTo === null) return false;
+    given = true;
+    const answer = await askSecret("password", main.origin, submitsTo);
+    if (answer.status !== "value") return false;
+    return (await window.run(main, (password) => globalThis.keychaperone!.fillLogin({ password }), answer.value)) ?? false;
+  };
+};
+
+/**
  * The secret is saved before the site is told about it, so the account can never demand codes nobody has.
  * The code is sent once only: many sites follow up with a code field that turns the protection off again.
  */
@@ -26,7 +46,9 @@ export const enableTwoFactor = async (
 ): Promise<Outcome> => {
   const window = await openGuidedWindow(url, app.mayClick, ended);
   const presser = createPresser(window, clicks);
-  const finisher = createPresser(window, finishClicks);
+  const codesFile = watchCodesFile();
+  const finisher = createPresser(window, finishClicks, codesFile.arm);
+  const confirmPassword = createPasswordConfirmation(window, app.askSecret);
   const deadline = Date.now() + USER_DEADLINE_MS;
   const codesBefore = new Set<string>();
   let started = clicks.length === 0;
@@ -38,6 +60,7 @@ export const enableTwoFactor = async (
   let codesSaved = false;
   let storeAttempts = 0;
   let finishedAt: number | null = finishClicks.length === 0 ? 0 : null;
+  let finishStuckSince: number | null = null;
   let focused = false;
   let previousSetup = "";
   let previousCodes = "";
@@ -68,10 +91,16 @@ export const enableTwoFactor = async (
   };
   const unfinished = (message: string): Outcome => ({ status: "two_factor_unfinished", message });
   /** An accepted code is not enough: some sites turn it on only with the button after the recovery codes. */
-  const enabled = (): Outcome =>
-    finishedAt === null
-      ? unfinished(`Code accepted, recovery codes ${codesSaved ? "saved" : "NOT saved"}, last button not pressed by Keychaperone`)
-      : { status: "two_factor_on", recovery_codes: codesSaved ? "saved" : "not_found" };
+  const enabled = async (): Promise<Outcome> => {
+    const file = await codesFile.stop();
+    if (finishedAt === null) {
+      return unfinished(
+        `Code accepted, recovery codes ${codesSaved ? "saved" : "NOT saved"}, last button not pressed by Keychaperone` +
+          (file === "left" ? ", a file with the codes is still in Downloads" : ""),
+      );
+    }
+    return { status: "two_factor_on", recovery_codes: codesSaved ? "saved" : "not_found", ...(file && { codes_file: file }) };
+  };
 
   while (Date.now() < deadline) {
     await sleep(POLL_MS);
@@ -82,10 +111,10 @@ export const enableTwoFactor = async (
       return stored ? unfinished("The window was closed before the site accepted the code") : { status: "cancelled" };
     }
     if (view.state === "barred") {
-      if (confirmedAt !== null) return leaveOpen(enabled());
+      if (confirmedAt !== null) return leaveOpen(await enabled());
       return stored ? leaveOpen(unfinished(view.reason)) : close(view.outcome);
     }
-    const { frames } = view;
+    const { main, frames } = view;
 
     if (!codeSent) {
       // Lists of orders or devices look the same as recovery codes, which a site gives out once it has accepted a code.
@@ -104,6 +133,11 @@ export const enableTwoFactor = async (
       }
       previousSetup = current;
       if (setup) continue;
+      if (await confirmPassword(main)) {
+        presser.waitAfresh();
+        progressAt = Date.now();
+        continue;
+      }
       const press = await presser.press(frames);
       if (press === "pressed") {
         opener = clicks[presses++];
@@ -164,15 +198,16 @@ export const enableTwoFactor = async (
       continue;
     }
     if (finishedAt !== null) {
-      if (Date.now() - finishedAt > AFTER_LAST_BUTTON_MS) return close(enabled());
+      if (Date.now() - finishedAt > AFTER_LAST_BUTTON_MS) return close(await enabled());
       continue;
     }
     const press = await finisher.press(frames);
     if (press === "none_left") finishedAt = Date.now();
-    // Some sites unlock the button only after the person has downloaded the codes.
-    if (press === "stuck") await askPerson();
+    // Some sites unlock the last button only once the codes have been downloaded.
+    if (press !== "stuck") finishStuckSince = null;
+    else if (Date.now() - (finishStuckSince ??= Date.now()) > RECOVERY_CODES_WAIT_MS) await askPerson();
   }
-  if (confirmedAt !== null) return leaveOpen(enabled());
+  if (confirmedAt !== null) return leaveOpen(await enabled());
   return stored ? leaveOpen(unfinished("The site did not accept the code")) : close({ status: "timed_out" });
 };
 
@@ -180,11 +215,12 @@ export const enableTwoFactor = async (
 export const saveRecoveryCodes = async (
   url: string,
   clicks: string[],
-  app: Pick<App, "mayClick" | "storeRecoveryCodes">,
+  app: Pick<App, "mayClick" | "storeRecoveryCodes" | "askSecret">,
   ended: AbortSignal,
 ): Promise<Outcome> => {
   const window = await openGuidedWindow(url, app.mayClick, ended);
   const presser = createPresser(window, clicks);
+  const confirmPassword = createPasswordConfirmation(window, app.askSecret);
   const deadline = Date.now() + USER_DEADLINE_MS;
   const openedAt = Date.now();
   const codesBefore = new Set<string>();
@@ -202,6 +238,7 @@ export const saveRecoveryCodes = async (
       return view.outcome;
     }
     const codes = await recoveryCodes(window, view.frames);
+    if (codes.length === 0 && (await confirmPassword(view.main))) continue;
     if (!clicked) {
       for (const { code } of codes) codesBefore.add(code);
       const press = await presser.press(view.frames);

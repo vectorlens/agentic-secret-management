@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { AppToExtension } from "../src/protocol.ts";
-import { type Browser, newHome, onlyIn, startBrowser } from "./browser.ts";
+import { type Browser, extensionVersion, newHome, onlyIn, startBrowser } from "./browser.ts";
 import { type FakeApp, HELLO, startFakeApp, type Task } from "./fake-app.ts";
 import { withSite } from "./harness.ts";
 import { API_KEY, PASSWORD, type Site } from "./site.ts";
@@ -39,7 +39,7 @@ describe("the connection to the app", { concurrency: true }, () => {
       const [connection] = app.connections;
       await until(() => connection!.socket.destroyed, "the extension to hang up");
       await sleep(2_000);
-      assert.deepEqual(connection!.received, [{ type: "hello", protocol: 1, version: "0.1.0" }]);
+      assert.deepEqual(connection!.received, [{ type: "hello", protocol: 1, version: extensionVersion() }]);
       assert.ok(!browser.hasWindow(site.origin));
       assert.equal(await browser.badge(), "!");
     },
