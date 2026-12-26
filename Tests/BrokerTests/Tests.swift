@@ -151,6 +151,32 @@ func question(_ items: ItemName..., from who: Caller = caller) -> Question { Que
     }
 }
 
+@Suite struct Conversation {
+    /// Writes a transcript the way Claude Code does and reads what the window would show.
+    func shown(_ lines: String...) throws -> (task: String?, step: String?) {
+        let home = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let folder = home.appending(path: ".claude/projects/p")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try lines.joined(separator: "\n").write(to: folder.appending(path: "s1.jsonl"), atomically: true, encoding: .utf8)
+        return context(session: "s1", home: home.path)
+    }
+    let person = #"{"origin":{"kind":"human"},"message":{"content":"deploy it"}}"#
+    let command = #"{"message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"keychaperone run x","description":"Deploy"}}]}}"#
+
+    @Test func stepIsTheNewestCallToUs() throws {
+        let unrelated = #"{"message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"ls","description":"List"}}]}}"#
+        let tool = #"{"message":{"content":[{"type":"tool_use","name":"mcp__keychaperone__request_access","input":{"items":["a"],"reason":"Test payments"}}]}}"#
+        #expect(try shown(person, command, unrelated) == ("deploy it", "Deploy"))
+        #expect(try shown(command, tool).step == "Test payments")
+    }
+
+    @Test func aCallWithoutWordsDoesNotBorrowOlderOnes() throws {
+        let search = #"{"message":{"content":[{"type":"tool_use","name":"mcp__keychaperone__search_items","input":{"query":"a"}}]}}"#
+        #expect(try shown(command, search).step == nil)
+    }
+}
+
 @Suite struct Text {
     func masked(_ secrets: [String], _ parts: String...) -> String {
         var masker = Masker(secrets: secrets)

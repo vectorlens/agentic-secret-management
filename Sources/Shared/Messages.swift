@@ -4,7 +4,8 @@ public enum Request: Codable {
     /// Items whose title, vault, website or tag contains every word.
     case search(words: [String], vault: String?)
     case show(ItemQuery)
-    case access([ItemQuery])
+    /// The reason is the agent's own words, shown to the person as such.
+    case access([ItemQuery], reason: String?)
     case read(Reference)
     case run(program: String, [Variable])
 }
@@ -13,7 +14,7 @@ public enum Reply: Codable {
     /// `unreadable` counts vaults this account sees but may not read.
     case found([Found], more: Int, unreadable: Int)
     case outline(Outline)
-    case granted(String)
+    case granted(String, [Outline])
     case values([String])
     case refused(String)
 }

@@ -2,48 +2,84 @@ import Darwin
 import Foundation
 import Shared
 
-func unexpected() -> Never { fail("the app gave an unexpected answer; is it a different version?") }
+func unexpected() -> Never { fail(Failure.unexpected.message) }
 
-/// Sends one request and waits, also while the person decides.
+struct Failure: Error {
+    var message: String
+    static let unexpected = Failure(message: "the app gave an unexpected answer; is it a different version?")
+}
+
 func ask(_ request: Request) -> Reply {
-    let connection = connected()
-    defer { close(connection) }
-    do {
-        Wire.setTimeout(connection, seconds: 5)
-        try Wire.send(request, to: connection)
-        // Longer than the app's own deadlines together: 1Password's question and then ours.
-        Wire.setTimeout(connection, seconds: 330)
-        let reply = try Wire.receive(Reply.self, from: connection, limit: 64 << 20)
-        if case .refused(let message) = reply { fail(message) }
-        return reply
-    } catch {
-        fail("the app did not answer")
+    do { return try Call().send(request) } catch let failure as Failure { fail(failure.message) } catch { unexpected() }
+}
+
+/// One request to the app. The app closes its question to the person when the call is cancelled.
+final class Call {
+    private let lock = NSLock()
+    private var connection: Int32?
+    private(set) var isCancelled = false
+
+    /// Also waits while the person decides. Throws only `Failure`.
+    func send(_ request: Request) throws -> Reply {
+        let connection = try connected()
+        lock.lock()
+        self.connection = connection
+        if isCancelled { shutdown(connection, SHUT_RDWR) }
+        lock.unlock()
+        defer {
+            lock.lock()
+            self.connection = nil
+            close(connection)
+            lock.unlock()
+        }
+        do {
+            Wire.setTimeout(connection, seconds: 5)
+            try Wire.send(request, to: connection)
+            // Longer than the app's own deadlines together: 1Password's question and then ours.
+            Wire.setTimeout(connection, seconds: 330)
+            let reply = try Wire.receive(Reply.self, from: connection, limit: 64 << 20)
+            if case .refused(let message) = reply { throw Failure(message: message) }
+            return reply
+        } catch let failure as Failure { throw failure } catch { throw Failure(message: "the app did not answer") }
+    }
+
+    func cancel() {
+        lock.lock()
+        defer { lock.unlock() }
+        isCancelled = true
+        if let connection { shutdown(connection, SHUT_RDWR) }
     }
 }
 
-private func connected() -> Int32 {
+private func connected() throws -> Int32 {
     var folder = Folder.standard
     #if DEBUG
-    if let test = ProcessInfo.processInfo.environment["KEYCHAPERONE_TEST_FOLDER"] { folder = Folder(test) }
+    if let test = ProcessInfo.processInfo.environment["CHAPERONE_TEST_FOLDER"] { folder = Folder(test) }
     #endif
-    if let connection = attempt(folder.socket) { return connection }
-    guard let app = ownApp() else { fail("\(Product.name) is not running") }
+    if let connection = try attempt(folder.socket) { return connection }
+    guard let app = ownApp() else { throw Failure(message: "\(Product.name) is not running") }
     let opener = Process()
     opener.executableURL = URL(fileURLWithPath: "/usr/bin/open")
     opener.arguments = ["-g", "-j", app]
     try? opener.run()
     for _ in 0..<40 {
         usleep(250_000)
-        if let connection = attempt(folder.socket) { return connection }
+        if let connection = try attempt(folder.socket) { return connection }
     }
-    fail("\(Product.name) did not start; open it once and check its menu")
+    throw Failure(message: "\(Product.name) did not start; ask the person to open it once and check its menu")
 }
 
-private func attempt(_ path: String) -> Int32? {
+/// Nil when nothing answers there.
+private func attempt(_ path: String) throws -> Int32? {
     let connection = socket(AF_UNIX, SOCK_STREAM, 0)
     _ = fcntl(connection, F_SETFD, FD_CLOEXEC)
     if Wire.withAddress(path, { connect(connection, $0, $1) }) == 0 { return connection }
+    let reason = errno
     close(connection)
+    // What a sandbox answers. The app itself never refuses this way.
+    guard reason != EPERM else {
+        throw Failure(message: "the sandbox this command runs in blocks \(Product.name). Ask for permission to run this one command outside the sandbox")
+    }
     return nil
 }
 

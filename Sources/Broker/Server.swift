@@ -133,11 +133,16 @@ public final class Server {
             entry.outcome = .passed
             return .outline(outline(item, described))
 
-        case .access(let queries):
+        case .access(let queries, let reason):
             let items = try distinct(queries.map(catalog.find))
             guard !items.isEmpty else { throw SourceError("name at least one item") }
+            var caller = caller
+            if let reason { caller.step = line(reason, limit: 200) }
+            entry.caller = caller
             let agreement = try authorise(Question(caller: caller, action: .access, items: items), &entry, cancelled)
-            return .granted("\(items.map(\.title).joined(separator: ", ")): " + (agreement?.text ?? "allowed earlier"))
+            // The consent stands even if an item cannot be described right now.
+            let outlines = items.compactMap { item in (try? source.describe(item)).map { outline(item, $0) } }
+            return .granted("\(items.map(\.title).joined(separator: ", ")): " + (agreement?.text ?? "allowed earlier"), outlines)
 
         case .read(let reference):
             return .values(try secrets([reference], Question(caller: caller, action: .read, items: []), &entry, cancelled))

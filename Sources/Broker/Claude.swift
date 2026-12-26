@@ -44,8 +44,8 @@ private func appTitle(_ id: String?, home: String) -> String? {
 private struct TranscriptLine: Decodable {
     struct Origin: Decodable { var kind: String }
     struct Message: Decodable { var content: Content }
-    struct Input: Decodable { var command: String?; var description: String? }
-    struct Block: Decodable { var text: String?; var input: Input? }
+    struct Input: Decodable { var command: String?; var description: String?; var reason: String? }
+    struct Block: Decodable { var name: String?; var text: String?; var input: Input? }
     enum Content: Decodable {
         case text(String)
         case blocks([Block])
@@ -87,9 +87,11 @@ func context(session: String, home: String) -> (task: String?, step: String?) {
     // Only the newest part: an older command is not the one running now.
     let step = lastLine(in: data.suffix(1 << 20), with: "\"type\":\"tool_use\"") { entry in
         guard case .blocks(let blocks) = entry.message.content else { return nil }
-        return blocks.compactMap(\.input).last { $0.command?.contains(Product.command) ?? false }?.description
+        let ours = blocks.last { $0.input?.command?.contains(Product.command) ?? $0.name?.contains(Product.command) ?? false }
+        // Empty rather than nil for a call without words, or an older call's words would be taken for it.
+        return ours.map { $0.input?.description ?? $0.input?.reason ?? "" }
     }
-    return (task.map { line($0, limit: 400) }, step.map { line($0, limit: 200) })
+    return (task.map { line($0, limit: 400) }, step.flatMap { $0.isEmpty ? nil : line($0, limit: 200) })
 }
 
 /// Searches from the end, so that only a few lines of a long transcript are ever decoded.
