@@ -4,7 +4,6 @@ import LocalAuthentication
 
 /// A window and then a finger on the sensor. Runs on the main thread; the asking thread waits.
 final class ApprovalWindow: Approver {
-    func choose(_ question: SiteQuestion, until deadline: Date, cancelled: @escaping () -> Bool) -> SiteAnswer { .none }
     func ask(_ question: Question, until deadline: Date, cancelled: @escaping () -> Bool) -> Answer {
         run(Answer.none, denied: .denied, until: deadline, cancelled) {
             let (alert, choice) = Self.window(for: question)

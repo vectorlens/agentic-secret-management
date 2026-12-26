@@ -8,16 +8,20 @@ name=$(value name) command=$(value command) identifier=$(value identifier) versi
 
 swift build -c release & app=$!
 (cd helper && go build -trimpath -ldflags "-s -w -X main.version=$version" -o "../build/$command-1password" .) & helper=$!
+(cd extension && { [ -d node_modules ] || npm ci --ignore-scripts --silent; } && npm run --silent build) & extension=$!
 wait $app
 wait $helper
+wait $extension
 
 bundle=build/$name.app
 contents=$bundle/Contents
 mkdir -p "$contents/MacOS" "$contents/Helpers" "$contents/Resources"
 cp .build/release/App "$contents/MacOS/$name"
 cp .build/release/CLI "$contents/Helpers/$command"
+cp .build/release/Relay "$contents/Helpers/$command-browser"
 cp "build/$command-1password" "$contents/Helpers/"
 cp -R Resources/* "$contents/Resources/"
+rsync -a --delete build/extension/ "$contents/Resources/Extension/"
 cat > "$contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -39,6 +43,7 @@ PLIST
 sign() { codesign --force --sign "${SIGN_AS:--}" --options runtime "$@"; }
 # The helper loads 1Password's own library, which another developer signed.
 sign --identifier "$identifier.helper" --entitlements helper.entitlements "$contents/Helpers/$command-1password"
+sign --identifier "$identifier.browser" "$contents/Helpers/$command-browser"
 sign --identifier "$identifier.command" "$contents/Helpers/$command"
 sign --identifier "$identifier" "$bundle"
 codesign --verify --deep --strict "$bundle"

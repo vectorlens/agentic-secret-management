@@ -1,0 +1,61 @@
+import Foundation
+import Shared
+
+/// Claude Code's own settings and command, which both its terminal and desktop versions use.
+enum ClaudeCode {
+    struct Problem: Error { var message: String }
+
+    /// Whether new conversations have our tools.
+    static var isConnected: Bool {
+        let settings = FileManager.default.contents(atPath: NSHomeDirectory() + "/.claude.json").flatMap { try? JSONDecoder().decode(JSON.self, from: $0) }
+        return settings?["mcpServers"]?[Product.command]?["command"]?.string == Core.command
+    }
+
+    /// Adds our tools for every project. Takes a few seconds.
+    static func connect() throws {
+        guard let claude = find() else { throw Problem(message: t("Claude Code is not on this Mac. Install it, then come back.")) }
+        // An entry of an earlier copy of this app may point elsewhere.
+        _ = run(claude, ["mcp", "remove", "--scope", "user", Product.command])
+        let (code, output) = run(claude, ["mcp", "add", "--scope", "user", Product.command, "--", Core.command, "mcp"])
+        guard code == 0, isConnected else { throw Problem(message: t("Claude Code answered: %@", String(output.suffix(200)))) }
+    }
+
+    static var isInstalled: Bool { find() != nil }
+
+    private static func find() -> String? {
+        let home = NSHomeDirectory()
+        let usual = ["\(home)/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude", "\(home)/.claude/local/claude"]
+        // The desktop app keeps its own copy, by version.
+        let desktop = home + "/Library/Application Support/Claude/claude-code"
+        let versions = ((try? FileManager.default.contentsOfDirectory(atPath: desktop)) ?? []).sorted { $0.compare($1, options: .numeric) == .orderedDescending }
+        let bundled = versions.flatMap { ["\(desktop)/\($0)/claude.app/Contents/MacOS/claude", "\(desktop)/\($0)/claude"] }
+        if let found = (usual + bundled).first(where: isProgram) { return found }
+        // Installed in a place only the person's shell knows.
+        let (code, output) = run("/bin/zsh", ["-lic", "command -v claude"])
+        let path = output.split(separator: "\n").last.map(String.init) ?? ""
+        return code == 0 && isProgram(path) ? path : nil
+    }
+
+    private static func isProgram(_ path: String) -> Bool {
+        var isFolder: ObjCBool = false
+        return path.hasPrefix("/") && FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && !isFolder.boolValue && FileManager.default.isExecutableFile(atPath: path)
+    }
+
+    private static func run(_ program: String, _ arguments: [String]) -> (code: Int32, output: String) {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: program)
+        process.arguments = arguments
+        process.currentDirectoryURL = URL(fileURLWithPath: NSHomeDirectory())
+        // Node, which some copies of Claude Code need, is often in one of these.
+        process.environment = ProcessInfo.processInfo.environment.merging(["PATH": "\(NSHomeDirectory())/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"]) { $1 }
+        let output = Pipe()
+        (process.standardOutput, process.standardError, process.standardInput) = (output, output, FileHandle.nullDevice)
+        do { try process.run() } catch { return (-1, error.localizedDescription) }
+        let timeout = DispatchWorkItem { process.terminate() }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 30, execute: timeout)
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        timeout.cancel()
+        return (process.terminationStatus, String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+}

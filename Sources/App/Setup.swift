@@ -1,0 +1,147 @@
+import AppKit
+import Broker
+import Shared
+import SwiftUI
+
+/// Where the person is with setting up. Every step looks at what is really there instead of remembering a click.
+final class Setup: ObservableObject {
+    enum Step: Int, CaseIterable { case onePassword, claude, chrome, tryIt }
+
+    @Published var account: String
+    @Published private(set) var vaults: Int?
+    @Published private(set) var isConnecting = false
+    @Published private(set) var accountProblem: String?
+
+    @Published private(set) var hasClaude = false
+    @Published private(set) var isAddingToClaude = false
+    @Published private(set) var claudeProblem: String?
+
+    @Published private(set) var hasChrome = false
+    @Published private(set) var isChromeSkipped = false
+    @Published private(set) var isChromeOpened = false
+    @Published private(set) var chromeProblem: String?
+
+    @Published private(set) var wasUsed = false
+    @Published var opensAtLogin = true
+    /// Opened by a click on its title, instead of the next one to do.
+    @Published var opened: Step?
+
+    private let connect: (String, OnePassword) -> Void
+    private let journal: Journal
+    private let isChromeConnected: () -> Bool
+    private let started = Date()
+    private var timer: Timer?
+
+    /// `connect` gets a source that has just been let into the account.
+    init(journal: Journal, isChromeConnected: @escaping () -> Bool, connect: @escaping (String, OnePassword) -> Void) {
+        (self.journal, self.isChromeConnected, self.connect) = (journal, isChromeConnected, connect)
+        account = Settings.load().account ?? ""
+        isChromeSkipped = Settings.load().isSetUp == true && Settings.load().usesBrowser != true
+        if Settings.load().isSetUp == true { opensAtLogin = OpenAtLogin.isOn }
+    }
+
+    /// For samples of the window.
+    init(sample: Step) {
+        (journal, isChromeConnected, connect) = (try! Journal(folder: NSTemporaryDirectory() + "keychaperone-sample"), { false }, { _, _ in })
+        account = "Acme"
+        if sample.rawValue > 0 { vaults = 12 }
+        hasClaude = sample.rawValue > 1
+        hasChrome = sample.rawValue > 2
+    }
+
+    var hasAccount: Bool { vaults != nil }
+
+    func isDone(_ step: Step) -> Bool {
+        switch step {
+        case .onePassword: hasAccount
+        case .claude: hasClaude
+        case .chrome: hasChrome
+        case .tryIt: wasUsed
+        }
+    }
+
+    var current: Step { Step.allCases.first { !isDone($0) && !($0 == .chrome && isChromeSkipped) } ?? .tryIt }
+    var open: Step { opened ?? current }
+
+    func watch() {
+        look()
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.look() }
+    }
+
+    func stopWatching() { timer?.invalidate() }
+
+    private func look() {
+        func set<T: Equatable>(_ path: ReferenceWritableKeyPath<Setup, T>, _ value: T) { if self[keyPath: path] != value { self[keyPath: path] = value } }
+        let before = current
+        set(\.hasClaude, ClaudeCode.isConnected)
+        set(\.hasChrome, isChromeConnected())
+        set(\.wasUsed, journal.entries(since: started).contains { !$0.items.isEmpty })
+        if current != before { opened = nil }
+    }
+
+    /// Shows that the account chosen earlier still works, without asking 1Password anything.
+    func accountWorks() { vaults = vaults ?? 0 }
+
+    func connectAccount() {
+        let name = account.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, !isConnecting else { return }
+        (isConnecting, accountProblem) = (true, nil)
+        let source = Core.source(name)
+        DispatchQueue.global().async { [self] in
+            let result = Result { try source.vaults().count }
+            DispatchQueue.main.async { [self] in
+                isConnecting = false
+                switch result {
+                case .success(let count):
+                    (vaults, opened) = (count, nil)
+                    connect(name, source)
+                case .failure(let error): accountProblem = Self.explain((error as? SourceError)?.message ?? error.localizedDescription)
+                }
+                NSApp.activate()
+            }
+        }
+    }
+
+    /// 1Password answers in terms of its SDK.
+    private static func explain(_ message: String) -> String {
+        if message.contains("Account not found") { return t("1Password has no account with this name. Copy it exactly from the top of the sidebar.") }
+        if message.contains("in time") || message.contains("denied") || message.contains("cancel") { return t("1Password did not get your approval. Try again and approve its question.") }
+        return t("1Password did not answer. Check that it is open and that the setting above is on.") + " (" + line(message, limit: 140) + ")"
+    }
+
+    func addToClaude() {
+        guard !isAddingToClaude else { return }
+        (isAddingToClaude, claudeProblem) = (true, nil)
+        DispatchQueue.global().async { [self] in
+            let result = Result { try ClaudeCode.connect() }
+            DispatchQueue.main.async { [self] in
+                isAddingToClaude = false
+                if case .failure(let error) = result { claudeProblem = (error as? ClaudeCode.Problem)?.message ?? error.localizedDescription }
+                look()
+            }
+        }
+    }
+
+    /// Prepares the files and opens the page where the extension is added.
+    func openChrome() {
+        chromeProblem = nil
+        do {
+            try BrowserFiles.install()
+            try Settings.change { $0.usesBrowser = true }
+        } catch { return chromeProblem = error.localizedDescription }
+        guard let chrome = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Browser.chrome.bundle) else {
+            return chromeProblem = t("Google Chrome is not on this Mac.")
+        }
+        NSWorkspace.shared.open([URL(string: "chrome://extensions/")!], withApplicationAt: chrome, configuration: NSWorkspace.OpenConfiguration())
+        isChromeOpened = true
+    }
+
+    func showExtension() { NSWorkspace.shared.activateFileViewerSelecting([BrowserFiles.extensionFolder]) }
+
+    func skipChrome() { (isChromeSkipped, opened) = (true, nil) }
+
+    func finish() {
+        try? Settings.change { $0.isSetUp = true }
+        do { try OpenAtLogin.set(opensAtLogin) } catch { log.error("cannot open at login: \(error)") }
+    }
+}

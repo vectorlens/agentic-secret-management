@@ -3,17 +3,25 @@ import Broker
 import ServiceManagement
 import Shared
 
+enum OpenAtLogin {
+    static var isOn: Bool { SMAppService.mainApp.status == .enabled }
+    static func set(_ on: Bool) throws {
+        guard on != isOn else { return }
+        if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+    }
+}
+
 /// The key in the menu bar: recent uses, consents and settings.
 final class MenuBar: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let journal: Journal
     private let gate: Gate
-    private let changeAccount: () -> Void
+    private let openSetup: () -> Void
     /// Something that keeps the app from working, shown on top.
     var problem: String? { didSet { item.button?.contentTintColor = problem == nil ? nil : .systemRed } }
 
-    init(journal: Journal, gate: Gate, changeAccount: @escaping () -> Void) {
-        (self.journal, self.gate, self.changeAccount) = (journal, gate, changeAccount)
+    init(journal: Journal, gate: Gate, openSetup: @escaping () -> Void) {
+        (self.journal, self.gate, self.openSetup) = (journal, gate, openSetup)
         super.init()
         let image = Bundle.main.url(forResource: "menu", withExtension: "svg").flatMap(NSImage.init(contentsOf:))
         // Drawn in the menu bar's own colour.
@@ -48,9 +56,9 @@ final class MenuBar: NSObject, NSMenuDelegate {
         let sessions = gate.openSessions
         if sessions > 0 { menu.addItem(action(t("Take back all access (sessions: %d)", sessions), #selector(revoke))) }
         menu.addItem(action(t("Open the Journal"), #selector(openJournal)))
-        menu.addItem(action(t("1Password Account…"), #selector(account)))
+        menu.addItem(action(t("Setup…"), #selector(setup)))
         let login = action(t("Open at Login"), #selector(toggleLogin))
-        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        login.state = OpenAtLogin.isOn ? .on : .off
         menu.addItem(login)
         menu.addItem(.separator())
         menu.addItem(action(t("Quit %@", Product.name), #selector(quit)))
@@ -84,10 +92,9 @@ final class MenuBar: NSObject, NSMenuDelegate {
     }
     @objc private func revoke() { gate.revokeAll() }
     @objc private func openJournal() { NSWorkspace.shared.open(URL(fileURLWithPath: Folder.standard.journal)) }
-    @objc private func account() { changeAccount() }
+    @objc private func setup() { openSetup() }
     @objc private func toggleLogin() {
-        let service = SMAppService.mainApp
-        do { if service.status == .enabled { try service.unregister() } else { try service.register() } } catch { NSAlert(error: error).runModal() }
+        do { try OpenAtLogin.set(!OpenAtLogin.isOn) } catch { NSAlert(error: error).runModal() }
     }
     @objc private func quit() { NSApp.terminate(nil) }
 }
