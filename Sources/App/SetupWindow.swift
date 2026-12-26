@@ -177,7 +177,7 @@ private struct StepView: View {
         if setup.hasChrome {
             Text(t("The extension is connected. Keep Developer mode on in Chrome, or it turns off."))
         } else {
-            Text(t("A Chrome extension fills in passwords in a window the agent cannot see. It also creates accounts and saves two-factor codes."))
+            Text(t("A Chrome extension fills in passwords in a window of its own. It also creates accounts and saves two-factor codes."))
             if setup.isChromeOpened {
                 HStack(alignment: .top, spacing: 18) {
                     ExtensionIcon(folder: BrowserFiles.extensionFolder)

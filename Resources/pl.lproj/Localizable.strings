@@ -93,7 +93,7 @@
 "A few seconds" = "To potrwa kilka sekund";
 "Get Claude Code" = "Pobierz Claude Code";
 "The extension is connected. Keep Developer mode on in Chrome, or it turns off." = "Wtyczka jest połączona. Zostaw w Chrome włączony tryb dewelopera, bo bez niego się wyłączy.";
-"A Chrome extension fills in passwords in a window the agent cannot see. It also creates accounts and saves two-factor codes." = "Wtyczka w Chrome wpisuje hasła w oknie, którego agent nie widzi. Zakłada też konta i zapisuje kody 2FA.";
+"A Chrome extension fills in passwords in a window of its own. It also creates accounts and saves two-factor codes." = "Wtyczka w Chrome wpisuje hasła w osobnym oknie. Zakłada też konta i zapisuje kody 2FA.";
 "On the page that opened, turn on **Developer mode** in the top right corner." = "Na otwartej stronie włącz **Tryb dewelopera** w prawym górnym rogu.";
 "Drag this icon onto that page." = "Przeciągnij tę ikonę na tę stronę.";
 "Waiting for the extension" = "Czekam na wtyczkę";
