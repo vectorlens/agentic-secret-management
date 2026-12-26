@@ -16,9 +16,9 @@ keychaperone run --secret KEY="op://Development/Stripe key/credential" -- ./depl
 
 With the Chrome extension, an agent can also ask to be signed in to a website, to create an account, to save a new API key or to turn on two-factor codes. The password is typed in a window outside the agent's reach, and only on the site saved in 1Password.
 
-You approve an item, its vault or everything, once, for a while or until the agent's session ends. Consents live in memory only.
+You approve items or whole vaults once, for a while or until the agent's session ends; all of 1Password for an hour at most. Consents live in memory only.
 
-It protects against secrets landing in conversations and against uses you did not expect. What it cannot stop is in [SECURITY.md](SECURITY.md#what-it-does-not-stop).
+How it protects your secrets: [SECURITY.md](SECURITY.md).
 
 ## Installing
 
@@ -29,13 +29,13 @@ curl -fsSL https://vectorlens.ai/keychaperone/install.sh | sh
 It puts the app in Applications, without an administrator password, and opens a setup window with four steps:
 
 1. **1Password:** turn on Settings > Developer > Integrate with 1Password SDKs and type your account's name.
-2. **Your agents:** connect Claude Code, Codex or both, each with Touch ID. That lets the agent ask and adds the tools to all your projects, in the terminal and in the Claude or ChatGPT app. Conversations that are already open do not see them. Chats on claude.ai and chatgpt.com cannot use it, since they run no commands on your Mac.
+2. **Your agents:** connect Claude Code, Codex or both, each with Touch ID. That lets the agent ask and adds the tools to all your projects, in the terminal and in the Claude or ChatGPT app. Then start a new conversation.
 3. **Chrome,** if agents should sign in to websites: turn on Developer mode on Chrome's page of extensions and drag the icon there. Developer mode has to stay on.
 4. **First use:** requests to paste into a conversation.
 
 Needs macOS 14 or newer and the 1Password app. The setup window opens again from the key in the menu bar.
 
-Only connected agents are answered. The app knows them by the signature of Anthropic or OpenAI on the running program, not by what they say. Any other program, and an agent you have not connected, gets nothing, not even names of items. Disconnecting works at once and takes back what you had allowed.
+Only connected agents are answered. The app knows them by the signature of Anthropic or OpenAI on the running program, not by what they say. Everyone else is turned away. Disconnecting works at once and takes back what you had allowed.
 
 To make Claude prefer it to other ways of reading 1Password, add a line to `~/.claude/CLAUDE.md`:
 
@@ -62,12 +62,6 @@ No tool returns a secret. After you agree, the agent runs its command with `keyc
 - An agent that runs commands in a sandbox has to run `keychaperone run` outside it, or be allowed to connect to `~/Library/Application Support/Keychaperone/socket`. Codex blocks this by default.
 - Consent "until the session ends" belongs to the agent's process. Apps that keep several conversations in one process share it between them.
 
-## What it cannot do yet
-
-- Other password managers. 1Password sits behind an interface, so another one can be added.
-- Passkeys, "Sign in with Google" and codes sent by text message or email. For a code, the sign-in window waits for you to type it.
-- Windows and Linux.
-
 ## Developing
 
 ```sh
@@ -81,8 +75,6 @@ Needs Go, Node 24, Swift 6 from Apple's Command Line Tools (`xcode-select --inst
 How to change the code: [CONTRIBUTING.md](CONTRIBUTING.md). How the extension and the app talk: [docs/browser-protocol.md](docs/browser-protocol.md).
 
 A release: raise `version` in `Sources/Shared/Product.swift`, and in `extension/static/manifest.json` when the extension changed, run `scripts/release.sh` and put both files where the page serves them.
-
-- [How the browser extension talks to the app](docs/browser-protocol.md)
 
 ## License
 

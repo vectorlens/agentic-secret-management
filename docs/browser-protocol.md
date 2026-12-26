@@ -20,15 +20,13 @@ Chrome starts a native messaging host itself and talks to it over stdin and stdo
 
 All of it, on every connection. The process is identified by its audit token (`LOCAL_PEERTOKEN`), not by its number, which can be reused.
 
-- The peer is this app's own relay. Released builds: same team and the relay's identifier. Builds without a developer certificate: the code hash of the relay inside this app's bundle.
+- The peer is this app's own relay. Its code hash is that of the relay inside this app's bundle.
 - The relay runs with the hardened runtime and without `get-task-allow`, so no other program can have changed it in memory.
 - Its parent is a supported browser, by code signature. The parent is read before and after the signature check and must have started before the relay.
-- That browser was not started with `--user-data-dir`, `--load-extension` or `--remote-debugging-*`. Otherwise any program could open a genuine browser with its own copy of the extension.
+- That browser was started only with switches that Chrome gives itself. Otherwise any program could open a genuine browser with its own copy of the extension, or one that can be steered from outside.
 - The origin in the relay's arguments is on the list of allowed extensions.
 
 One connection at a time, with up to 5 tasks at once on it. A second one is refused while the first is open, so a later program cannot take over a running task.
-
-This does not stop a program that can already change the person's browser profile on disk. The approval window, which shows the exact address, is the last line there.
 
 ## Frames
 
@@ -112,7 +110,7 @@ The app starts a deadline when it reads a request and answers when it passes, wh
 |---|---|---|
 | `mayClick` | 10 s | 20 s |
 | `needSecret` | 30 s | 45 s |
-| `captured`, `twoFactorSetup`, `recoveryCodes` | 180 s, with 120 s of it for the approval window | 200 s |
+| `captured`, `twoFactorSetup`, `recoveryCodes` | 180 s, with 100 s of it for the approval window | 200 s |
 
 When a save runs past its deadline, the answer is `unknown`, never that nothing was saved.
 
@@ -150,4 +148,4 @@ The command-line tool `op` does not cover this:
 | Noticing a changed vault without listing its items | yes | yes |
 
 - An address marked "never" is never filled, and "only this host" is respected. Without such a mark, a form may also send to a subdomain of the saved host.
-- The SDK does not support passkeys either. An item with a field the SDK reports as unsupported is never written to. Whether a passkey is always reported that way has to be tested on a throwaway item before writes to existing items are turned on.
+- An item with a field the SDK reports as unsupported is never written to.
