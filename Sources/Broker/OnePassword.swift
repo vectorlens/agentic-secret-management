@@ -1,0 +1,150 @@
+import Darwin
+import Foundation
+import Shared
+import os
+
+/// 1Password through its official SDK, which runs in a helper process of its own.
+public final class OnePassword: SecretSource {
+    private struct Call: Encodable {
+        var id: UInt64
+        var method: String
+        var vault: String?
+        var item: String?
+        var references: [String]?
+    }
+    private struct Head: Decodable {
+        var id: UInt64
+        var error: String?
+        var denied: Bool?
+    }
+    private struct Answer<T: Decodable>: Decodable { var result: T }
+    private struct Vault: Decodable {
+        var id: String
+        var name: String
+        var version: Int
+    }
+    private struct Resolved: Decodable {
+        var value: String?
+        var error: String?
+    }
+
+    private final class Waiting {
+        let done = DispatchSemaphore(value: 0)
+        var frame: Result<Data, SourceError> = .failure(SourceError("no answer"))
+    }
+
+    private final class Helper {
+        let process = Process()
+        let input = Pipe()
+        let output = Pipe()
+        var waiting: [UInt64: Waiting] = [:]
+    }
+
+    private let path: String
+    private let account: String
+    private let patience: TimeInterval
+    private let lock = NSLock()
+    private var helper: Helper?
+    private var last: UInt64 = 0
+    private let log = Logger(subsystem: Product.identifier, category: "1password")
+
+    /// `patience` covers the person answering 1Password's own question.
+    public init(helper path: String, account: String, patience: TimeInterval = 100) {
+        (self.path, self.account, self.patience) = (path, account, patience)
+    }
+
+    deinit { helper?.process.terminate() }
+
+    public func vaults() throws -> [(vault: VaultName, version: Int)] {
+        try ask([Vault].self, "vaults").map { (VaultName(id: $0.id, name: $0.name), $0.version) }
+    }
+
+    public func items(in vault: VaultName) throws -> [ListedItem] { try ask([ListedItem].self, "items", vault: vault.id) }
+
+    public func describe(_ item: ItemName) throws -> DescribedItem {
+        try ask(DescribedItem.self, "item", vault: item.vault.id, item: item.id)
+    }
+
+    /// Asks by ID, so what is read is what was approved, whatever has been renamed since.
+    public func resolve(_ secrets: [(item: ItemName, field: String)]) throws -> [String] {
+        let references = secrets.map { "op://\($0.item.vault.id)/\($0.item.id)/\($0.field)" }
+        let answers = try ask([Resolved].self, "resolve", references: references)
+        guard answers.count == secrets.count else { throw SourceError("1Password answered only in part") }
+        return try zip(answers, secrets).map { answer, secret in
+            if let value = answer.value { return value }
+            throw SourceError("\(secret.item.title)/\(secret.field): \(answer.error ?? "empty")")
+        }
+    }
+
+    private func ask<T: Decodable>(_ type: T.Type, _ method: String, vault: String? = nil, item: String? = nil, references: [String]? = nil) throws -> T {
+        let waiting = Waiting()
+        lock.lock()
+        let helper: Helper
+        do { helper = try running() } catch {
+            lock.unlock()
+            throw SourceError("cannot start the 1Password helper: \(error.localizedDescription)")
+        }
+        last += 1
+        let id = last
+        helper.waiting[id] = waiting
+        do {
+            try Wire.send(Call(id: id, method: method, vault: vault, item: item, references: references), to: helper.input.fileHandleForWriting.fileDescriptor)
+        } catch {
+            lock.unlock()
+            stop(helper, "the 1Password helper stopped")
+            throw SourceError("the 1Password helper stopped; try again")
+        }
+        lock.unlock()
+        if waiting.done.wait(timeout: .now() + patience) == .timedOut {
+            // Without this its question would stay on the screen and later calls would queue behind it.
+            stop(helper, "1Password did not answer in time")
+            throw SourceError("1Password did not answer in time; it may be waiting for approval on this Mac")
+        }
+        return try JSONDecoder().decode(Answer<T>.self, from: try waiting.frame.get()).result
+    }
+
+    private func running() throws -> Helper {
+        if let helper, helper.process.isRunning { return helper }
+        let new = Helper()
+        new.process.executableURL = URL(fileURLWithPath: path)
+        new.process.arguments = ["-account", account]
+        new.process.environment = ["HOME": NSHomeDirectory(), "PATH": "/usr/bin:/bin"]
+        new.process.standardInput = new.input
+        new.process.standardOutput = new.output
+        new.process.standardError = FileHandle.nullDevice
+        try new.process.run()
+        // A helper that died must fail the write, not end the app.
+        _ = fcntl(new.input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+        helper = new
+        Thread.detachNewThread { [weak self, new] in
+            let descriptor = new.output.fileHandleForReading.fileDescriptor
+            while let frame = try? Wire.frame(from: descriptor, limit: 64 << 20), let head = try? JSONDecoder().decode(Head.self, from: frame) {
+                self?.deliver(frame, head, new)
+            }
+            self?.stop(new, "the 1Password helper stopped; try again")
+        }
+        return new
+    }
+
+    private func deliver(_ frame: Data, _ head: Head, _ helper: Helper) {
+        lock.lock()
+        let waiting = helper.waiting.removeValue(forKey: head.id)
+        lock.unlock()
+        waiting?.frame = head.error.map { .failure(SourceError("1Password: \(line($0, limit: 300))", isDenied: head.denied ?? false)) } ?? .success(frame)
+        waiting?.done.signal()
+    }
+
+    private func stop(_ helper: Helper, _ reason: String) {
+        lock.lock()
+        let left = helper.waiting.values
+        helper.waiting = [:]
+        if self.helper === helper { self.helper = nil }
+        lock.unlock()
+        if helper.process.isRunning { helper.process.terminate() }
+        for waiting in left {
+            waiting.frame = .failure(SourceError(reason))
+            waiting.done.signal()
+        }
+        log.notice("helper stopped, calls waiting: \(left.count)")
+    }
+}

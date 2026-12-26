@@ -1,0 +1,141 @@
+import Foundation
+
+public enum Action: String, Codable { case search, show, access, read, run }
+
+public struct Question {
+    public var caller: Caller
+    public var action: Action
+    /// Only what no earlier answer covers.
+    public var items: [ItemName]
+    /// What `run` would start.
+    public var program: String?
+    public var vaults: [VaultName] { items.reduce(into: []) { if !$0.contains($1.vault) { $0.append($1.vault) } } }
+    /// Asked ahead of time, so consent for a single use would be used up by nothing.
+    public var periods: (Breadth) -> [Period] {
+        { breadth in Period.choices(for: breadth).filter { action != .access || $0 != .once } }
+    }
+
+    public init(caller: Caller, action: Action, items: [ItemName], program: String? = nil) {
+        (self.caller, self.action, self.items, self.program) = (caller, action, items, program)
+    }
+}
+
+public enum Answer: Equatable { case allowed(Breadth, Period), denied, none }
+
+public protocol Approver {
+    /// Blocks until the person answers, `cancelled` turns true or time runs out.
+    func ask(_ question: Question, until deadline: Date, cancelled: @escaping () -> Bool) -> Answer
+}
+
+struct Refusal: Error {
+    enum Reason { case denied, unanswered, stopped, callerLeft }
+    var reason: Reason
+    var message = ""
+}
+
+/// Applies the rules and asks the person, one question at a time.
+public final class Gate {
+    private let approver: Approver
+    private let answerTime: TimeInterval
+    private let state = NSLock()
+    /// By agent process, which the kernel names; files that describe a session could be rewritten by an agent.
+    private var consents: [ProcessName: [Consent]] = [:]
+    private var denials: [String: Date] = [:]
+    private let window = DispatchSemaphore(value: 1)
+
+    /// An agent's command usually has two minutes, so the answer has to come before that.
+    public init(approver: Approver, answerTime: TimeInterval = 100) { (self.approver, self.answerTime) = (approver, answerTime) }
+
+    /// Returns what was agreed to, or nil when an earlier answer covers the call.
+    func check(_ question: Question, cancelled: @escaping () -> Bool) throws -> Agreement? {
+        let process = question.caller.process
+        if left(question.items, process).isEmpty { return nil }
+        let subject = "\(process)\n" + question.items.map(\.id).sorted().joined(separator: "\n")
+        let deadline = Date() + answerTime
+        while window.wait(timeout: .now() + 0.3) == .timedOut {
+            if cancelled() { throw Refusal(reason: .callerLeft) }
+            if Date() > deadline { throw unanswered }
+        }
+        defer { window.signal() }
+
+        // The answer to the previous question may have settled this one.
+        var open = question
+        open.items = left(question.items, process)
+        if open.items.isEmpty { return nil }
+        if let denied = synced({ denials[subject] }), denied.timeIntervalSinceNow > -600 { throw refused }
+        switch approver.ask(open, until: deadline, cancelled: cancelled) {
+        case .allowed(let breadth, let period):
+            remember(open, breadth, period)
+            return Agreement(breadth: breadth, period: period)
+        case .denied:
+            synced { denials[subject] = Date() }
+            throw refused
+        case .none:
+            throw cancelled() ? Refusal(reason: .callerLeft) : unanswered
+        }
+    }
+
+    /// How many sessions hold a consent that still counts.
+    public var openSessions: Int {
+        synced {
+            let now = Date()
+            consents = consents.compactMapValues { list in
+                let valid = list.filter { $0.isValid(at: now) }
+                return valid.isEmpty ? nil : valid
+            }.filter { $0.key.isRunning }
+            return consents.count
+        }
+    }
+
+    public func revokeAll() { synced { consents = [:] } }
+
+    private var refused: Refusal {
+        Refusal(reason: .denied, message: "The person said no to this use. Do not retry and do not look for a way around it; ask them in the conversation.")
+    }
+    private var unanswered: Refusal {
+        Refusal(reason: .unanswered, message: "Nobody answered the approval window. Ask the person in the conversation before trying again.")
+    }
+
+    private func left(_ items: [ItemName], _ process: ProcessName) -> [ItemName] {
+        let now = Date()
+        let held = synced { consents[process] ?? [] }
+        return items.filter { item in !held.contains { $0.covers(item, at: now) } }
+    }
+
+    private func remember(_ question: Question, _ breadth: Breadth, _ period: Period) {
+        let until: Date?
+        switch period {
+        case .once: return
+        case .session: until = nil
+        case .hours(let count): until = Date() + Double(count) * 3600
+        }
+        let scope: Consent.Scope =
+            switch breadth {
+            case .items: .items(Set(question.items.map(\.id)))
+            case .vaults: .vaults(Set(question.vaults.map(\.id)))
+            case .everything: .everything
+            }
+        synced { consents[question.caller.process, default: []].append(Consent(scope: scope, until: until)) }
+    }
+
+    private func synced<T>(_ work: () -> T) -> T {
+        state.lock()
+        defer { state.unlock() }
+        return work()
+    }
+}
+
+struct Agreement {
+    var breadth: Breadth
+    var period: Period
+
+    /// In English, for the journal and the agent.
+    var text: String {
+        let what = switch breadth { case .items: "these items"; case .vaults: "their vaults"; case .everything: "everything" }
+        return switch period {
+        case .once: "\(what), once"
+        case .session: "\(what), until the session ends"
+        case .hours(let count): "\(what), for \(count) h"
+        }
+    }
+}

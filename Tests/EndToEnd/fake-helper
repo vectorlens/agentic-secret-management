@@ -1,0 +1,34 @@
+#!/usr/bin/python3 -u
+"""Stands in for the 1Password helper. `mode` next to it makes it misbehave."""
+import json, os, struct, sys, time
+
+here = os.path.dirname(os.path.abspath(__file__))
+VAULTS = [{"id": "v1", "name": "Development", "version": 1}, {"id": "v2", "name": "Home", "version": 1}]
+ITEMS = {
+    "v1": [{"id": "i1", "title": "Stripe key", "category": "ApiCredentials", "websites": [], "tags": []},
+           {"id": "i2", "title": "Registry token", "category": "Login", "websites": [], "tags": []}],
+    "v2": [{"id": "h1", "title": "Bank", "category": "Login", "websites": [], "tags": []}],
+}
+
+def read(count):
+    data = sys.stdin.buffer.read(count)
+    if len(data) < count: sys.exit(0)
+    return data
+
+while True:
+    asked = json.loads(read(struct.unpack("<I", read(4))[0]))
+    mode = open(here + "/mode").read() if os.path.exists(here + "/mode") else ""
+    if mode == "crash": os.remove(here + "/mode"); sys.exit(1)
+    if mode == "hang": os.remove(here + "/mode"); time.sleep(60)
+    method = asked["method"]
+    reply = {"id": asked["id"]}
+    if method == "vaults": reply["result"] = VAULTS
+    elif method == "items": reply["result"] = ITEMS[asked["vault"]]
+    elif method == "item":
+        item = next(i for i in ITEMS[asked["vault"]] if i["id"] == asked["item"])
+        reply["result"] = {**item, "fields": [{"id": "f1", "label": "credential", "type": "Concealed"}], "files": []}
+    else:
+        reply["result"] = [{"reference": r, "error": "no such field"} if r.endswith("/nope") else
+                           {"reference": r, "value": "s3cret-" + r.split("/")[3]} for r in asked["references"]]
+    body = json.dumps(reply).encode()
+    sys.stdout.buffer.write(struct.pack("<I", len(body)) + body); sys.stdout.buffer.flush()
