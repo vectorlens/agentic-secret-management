@@ -32,6 +32,24 @@ describe("turning on two-factor sign-in", { concurrency: 6 }, () => {
     }));
   }
 
+  test("takes a list of orders for what it is, and saves the codes that come after", withSite(async (site) => {
+    const { outcome, saved } = enable(`${site.origin}/2fa/orders`);
+    assert.deepEqual(await outcome, { status: "two_factor_on", recovery_codes: "saved" });
+    assert.deepEqual(saved, [{ twoFactor: [SETUP] }, { recoveryCodes: RECOVERY }]);
+  }));
+
+  for (const path of ["/2fa", "/2fa/orders"]) {
+    test(`does not call it on when ${path} starts over after a wrong code`, withSite(async (site) => {
+      const { outcome, saved } = enable(`${site.origin}${path}`, { finishClicks: [] }, { secrets: { otp: "000000" } });
+      await until(() => site.submissions.length > 0, "the code");
+      const window = await shared.browser.window(`${site.origin}/2fa`);
+      await sleep(4_000);
+      await window.close();
+      assert.equal((await outcome).status, "two_factor_unfinished");
+      assert.deepEqual(saved, [{ twoFactor: [SETUP] }]);
+    }));
+  }
+
   test("leaves the window open when the site shows no recovery codes", withSite(async (site) => {
     const { outcome } = enable(`${site.origin}/2fa/plain`, { finishClicks: [] });
     const window = await shared.browser.window(`${site.origin}/account`);

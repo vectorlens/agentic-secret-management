@@ -14,11 +14,11 @@ keychaperone show "op://Development/Stripe key" # fields without values, no appr
 keychaperone run --secret KEY="op://Development/Stripe key/credential" -- ./deploy.sh
 ```
 
-With the Chrome extension, an agent can also ask to be signed in to a website, to create an account, to save a new API key or to turn on two-factor codes. The password is typed in a window the agent cannot see, and only on the site saved in 1Password.
+With the Chrome extension, an agent can also ask to be signed in to a website, to create an account, to save a new API key or to turn on two-factor codes. The password is typed in a window outside the agent's reach, and only on the site saved in 1Password.
 
 You approve an item, its vault or everything, once, for a while or until the agent's session ends. Consents live in memory only.
 
-It protects against secrets landing in conversations and against uses you did not expect. It cannot stop a program you approved from passing a secret on, or other software on your Mac that can already change your files.
+It protects against secrets landing in conversations and against uses you did not expect. It cannot stop a program you approved from passing a secret on, or other software on your Mac that can already change your files. With View > Developer > Allow JavaScript from Apple Events turned on in Chrome, any program can read Chrome's pages, the sign-in window included; the setup window says so when it is on.
 
 ## Installing
 

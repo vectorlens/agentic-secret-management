@@ -202,6 +202,10 @@ private struct StepView: View {
             }
         }
         Problem(setup.chromeProblem)
+        if setup.isChromeReadable {
+            Text(t("Chrome lets other programs on this Mac look into its pages, so an agent could also read a password being typed there. To stop that, turn off View > Developer > Allow JavaScript from Apple Events in Chrome."))
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     @ViewBuilder private var tryIt: some View {

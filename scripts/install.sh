@@ -26,7 +26,8 @@ main() {
     app=$applications/Keychaperone.app
 
     work=$(mktemp -d "$applications/.keychaperone.XXXXXX")
-    trap 'rm -rf "$work"' EXIT
+    # The earlier app goes back if the new one did not make it.
+    trap '[ -e "$app" ] || [ ! -e "$work/old" ] || mv "$work/old" "$app"; rm -rf "$work"' EXIT
     trap 'exit 1' HUP INT TERM
 
     echo "Downloading Keychaperone..."

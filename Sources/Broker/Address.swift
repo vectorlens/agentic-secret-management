@@ -9,17 +9,19 @@ public struct Address: Equatable {
     /// As passed to the browser.
     public let text: String
     private let path: String
+    private let rest: String
 
     public init?(_ text: String) {
         // Browsers and URLComponents disagree about these.
         guard text.utf8.count <= 4000, !text.contains("\\"), !text.unicodeScalars.contains(where: { $0.value <= 0x20 || $0.value == 0x7f }),
             let parts = URLComponents(string: text), let scheme = parts.scheme?.lowercased(), scheme == "https" || scheme == "http",
             parts.user == nil, parts.password == nil,
-            let host = parts.encodedHost?.lowercased(), !host.isEmpty, !host.contains("%"), let whole = parts.string
+            let host = parts.encodedHost?.lowercased(), !host.isEmpty, host.utf8.count <= 100, !host.contains("%"), let whole = parts.string
         else { return nil }
         (self.scheme, self.host, self.text) = (scheme, host, whole)
         port = parts.port == (scheme == "https" ? 443 : 80) ? nil : parts.port
         path = (parts.path.isEmpty ? "/" : parts.path) + (parts.query == nil ? "" : "?…")
+        rest = (parts.path.isEmpty ? "/" : parts.path) + (parts.percentEncodedQuery.map { "?" + $0 } ?? "") + (parts.percentEncodedFragment.map { "#" + $0 } ?? "")
     }
 
     /// Saved addresses often lack the scheme.
@@ -33,6 +35,13 @@ public struct Address: Equatable {
 
     /// With the path, because a page elsewhere on the same site can use a password for something other than signing in.
     public var shown: String { line(hostAndPort + path, limit: 200) }
+
+    /// Nothing left out, for the person only: the query can hold tokens, but can also decide what a button does.
+    /// Nil when it is too long to be looked at.
+    var whole: String? {
+        let text = hostAndPort + rest
+        return text.count <= 300 && text == line(text, limit: 301) ? text : nil
+    }
 
     public var isFillable: Bool { scheme == "https" || (scheme == "http" && (host == "localhost" || host == "127.0.0.1")) }
 

@@ -29,6 +29,8 @@ export const saveKey = async (
   let handedToUser = false;
   let progressAt = Date.now();
   let previous = "";
+  /** Without a prefix the first thing to show up may be the key's ID, so the person decides and may say "not this one". */
+  const asks = (): boolean => handedToUser || prefix === null;
 
   const close = async (outcome: Outcome): Promise<Outcome> => {
     await window.close();
@@ -89,9 +91,10 @@ export const saveKey = async (
       continue;
     }
     for (let attempt = 1; ; attempt++) {
-      const verdict = await app.storeKey(found.frame.origin, found.values, handedToUser);
+      const verdict = await app.storeKey(found.frame.origin, found.values, asks());
       if (verdict.ok) return close({ status: "submitted", page: await window.place() });
-      if (verdict.declined && handedToUser) {
+      if (verdict.declined && asks()) {
+        await handOver();
         found.values.forEach((value) => known.add(value));
         break;
       }

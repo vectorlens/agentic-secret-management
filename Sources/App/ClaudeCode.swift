@@ -60,14 +60,19 @@ enum ClaudeCode {
         process.currentDirectoryURL = URL(fileURLWithPath: NSHomeDirectory())
         // Node, which some copies of Claude Code need, is often in one of these.
         process.environment = ProcessInfo.processInfo.environment.merging(["PATH": "\(NSHomeDirectory())/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"]) { $1 }
-        let output = Pipe()
+        // Not a pipe: something the person's shell starts in the background would keep it open.
+        let path = "\(NSTemporaryDirectory())keychaperone-\(UUID().uuidString)"
+        FileManager.default.createFile(atPath: path, contents: nil, attributes: [.posixPermissions: 0o600])
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        guard let output = FileHandle(forWritingAtPath: path) else { return (-1, "") }
         (process.standardOutput, process.standardError, process.standardInput) = (output, output, FileHandle.nullDevice)
         do { try process.run() } catch { return (-1, error.localizedDescription) }
-        let timeout = DispatchWorkItem { process.terminate() }
+        // An interactive shell takes no notice of a polite request.
+        let timeout = DispatchWorkItem { kill(process.processIdentifier, SIGKILL) }
         DispatchQueue.global().asyncAfter(deadline: .now() + 30, execute: timeout)
-        let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         timeout.cancel()
+        let data = FileManager.default.contents(atPath: path) ?? Data()
         return (process.terminationStatus, String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
     }
 }

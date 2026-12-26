@@ -51,11 +51,15 @@ func TestOnlyAnUnconfirmedCodeIsReplaced(t *testing.T) {
 		t.Fatal(err)
 	}
 	id, err := putCode(&item, "two")
-	if err != nil || len(item.Fields) != 4 || valueOf(item, id) != "two" {
+	if err != nil || len(item.Fields) != 5 || valueOf(item, id) != "two" {
 		t.Fatalf("did not replace: %v, %d fields", err, len(item.Fields))
 	}
+	earlier := find(item, func(f onepassword.ItemField) bool { return f.Title == earlierCode })
+	if earlier == nil || earlier.Value != "one" || earlier.FieldType != onepassword.ItemFieldTypeConcealed {
+		t.Error("lost the earlier secret, which the site may have accepted")
+	}
 	// 1Password returns it under a longer ID.
-	item.Fields[3].ID = "TOTP_" + id
+	item.Fields[4].ID = "TOTP_" + id
 	savedField(item, id).Title = confirmedCode
 	if _, err := putCode(&item, "three"); err == nil {
 		t.Error("replaced a working code")

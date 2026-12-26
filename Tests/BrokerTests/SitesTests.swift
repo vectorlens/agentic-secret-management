@@ -191,7 +191,7 @@ private let key: JSON = "sk-test-0123456789abcdef"
         let query = ItemQuery(item: "Shop")
         #expect(try browsing.start(.saveSecret(elsewhere, clicks: ["Create"], prefix: nil, item: query, field: "token")).status["status"] == "failed")
         #expect(browsing.asked.isEmpty)
-        let task = try browsing.start(.saveSecret(page, clicks: ["Create"], prefix: nil, item: query, field: "token")).id
+        let task = try browsing.start(.saveSecret(page, clicks: ["Create"], prefix: "sk-", item: query, field: "token")).id
         #expect(browsing.asked[0].details == [.clicks(["Create"]), .overwrites("token")])
         func capture(_ origin: String, _ values: [JSON], _ confirm: Bool) -> JSON? { browsing.report("captured", task, ["origin": .string(origin), "values": .array(values), "confirm": .bool(confirm)]) }
         #expect(capture("https://evil.net", [key], false)?["ok"] == false)
@@ -204,9 +204,27 @@ private let key: JSON = "sk-test-0123456789abcdef"
         #expect(try browsing.finish(task, ["status": "cancelled"]) == ["status": "saved", "reference": "op://a/shop/f"])
     }
 
+    @Test func withoutAPrefixThePersonRecognisesTheKey() throws {
+        let browsing = try Browsing(.chosen("shop"), .denied, .chosen("0"))
+        let task = try browsing.start(.saveSecret(page, clicks: ["Create"], prefix: nil, item: ItemQuery(item: "Shop"), field: "token")).id
+        func capture(_ value: JSON) -> JSON? { browsing.report("captured", task, ["origin": "https://example.com", "values": [value], "confirm": false]) }
+        #expect(capture("AKIAIOSFODNN7EXAMPLE")?["declined"] == true, "only the ID of the key")
+        #expect(capture(key)?["ok"] == true)
+        #expect(browsing.source.saved == ["token=sk-test-0123456789abcdef"])
+    }
+
+    @Test func thePersonSeesTheWholeAddressWhereButtonsArePressed() throws {
+        let browsing = try Browsing(.denied, .denied)
+        func save(_ url: String) throws { _ = try browsing.start(.saveSecret(SitePage(url: url, reason: ""), clicks: ["Create"], prefix: nil, item: ItemQuery(item: "Shop"), field: "token")) }
+        try save("https://example.com/new?scopes=admin#/danger")
+        #expect(browsing.asked[0].address == "example.com/new?scopes=admin#/danger")
+        #expect(try #require(browsing.journal.entries(since: .distantPast).last).address == "example.com/new?…")
+        #expect(throws: SourceError.self) { try save("https://example.com/new?" + String(repeating: "a", count: 400)) }
+    }
+
     @Test func aSaveWithAnUnknownEndIsNotRepeated() throws {
         let browsing = try Browsing(.chosen("shop"))
-        let task = try browsing.start(.saveSecret(page, clicks: ["Create"], prefix: nil, item: ItemQuery(item: "Shop"), field: "token")).id
+        let task = try browsing.start(.saveSecret(page, clicks: ["Create"], prefix: "sk-", item: ItemQuery(item: "Shop"), field: "token")).id
         browsing.source.failure = SourceError("no answer", isUnsure: true)
         let message: [String: JSON] = ["origin": "https://example.com", "values": [key], "confirm": false]
         #expect(browsing.report("captured", task, message)?["unknown"] == true)
@@ -222,7 +240,7 @@ private let key: JSON = "sk-test-0123456789abcdef"
         #expect(browsing.secret(task, "otp") == "absent")
         #expect(setup("https://evil.net", ["JBSWY3DPEHPK3PXP"]) == false)
         #expect(setup("https://example.com", ["JBSWY3DPEHPK3PXP", "MFRGGZDFMZTWQ2LK"]) == false)
-        #expect(setup("https://example.com", ["otpauth://totp/x?secret=JBSWY3DPEHPK3PXP", "jbsw y3dp ehpk 3pxp"]) == true)
+        #expect(setup("https://example.com", ["otpauth://totp/Shop?secret=JBSWY3DPEHPK3PXP", "jbsw y3dp ehpk 3pxp"]) == true)
         #expect(browsing.secret(task, "password") == "absent")
         #expect(browsing.secret(task, "otp") == "value")
         #expect(browsing.secret(task, "otp") == "absent")
@@ -230,13 +248,16 @@ private let key: JSON = "sk-test-0123456789abcdef"
         #expect(browsing.source.saved == ["code", "code confirmed"])
     }
 
-    @Test(arguments: [("me@example.com", 1, true), ("somebody", 2, false), ("anna", 1, false)])
-    func aCodeOfAnotherAccountIsNotSaved(_ named: String, _ questions: Int, _ isSaved: Bool) throws {
+    @Test(arguments: [("me@example.com", 1, true), ("somebody", 2, false), ("anna", 1, false)], [true, false])
+    func aCodeOfAnotherAccountIsNotSaved(_ expected: (named: String, questions: Int, isSaved: Bool), hasSite: Bool) throws {
         let browsing = try Browsing(.chosen("shop"), .denied)
+        let (named, questions, isSaved) = expected
         browsing.source.titles["anna"] = "Shop anna"
         browsing.source.usernames["anna"] = "anna"
         let task = try browsing.start(.enableTwoFactor(page, account: "me@example.com", clicks: [], finishClicks: [])).id
-        let verdict = browsing.report("twoFactorSetup", task, ["origin": "https://example.com", "candidates": [.string("otpauth://totp/Shop:\(named)?secret=JBSWY3DPEHPK3PXP")]])
+        #expect(browsing.asked[0].details == [.alsoSaves("recovery codes")])
+        let label = hasSite ? "Shop:\(named)" : named
+        let verdict = browsing.report("twoFactorSetup", task, ["origin": "https://example.com", "candidates": [.string("otpauth://totp/\(label)?secret=JBSWY3DPEHPK3PXP&issuer=Shop")]])
         #expect(verdict?["ok"] == .bool(isSaved))
         #expect(browsing.asked.count == questions)
     }
@@ -268,5 +289,53 @@ private let key: JSON = "sk-test-0123456789abcdef"
         let browsing = try Browsing()
         for _ in 0..<5 { _ = try browsing.start(.login(page, account: nil), answered: false) }
         #expect(throws: SourceError.self) { try browsing.start(.login(page, account: nil)) }
+    }
+}
+
+@Suite struct BrowserPorts {
+    @Test(arguments: ["--user-data-dir=/x", "-user-data-dir=/x", "--log-net-log=/x", "--host-resolver-rules=MAP * 127.0.0.1", "--ignore-certificate-errors", "--proxy-server=x", "-remote-debugging-port=1", "--"])
+    func aSwitchThatChromeDoesNotGiveItselfIsRefused(_ argument: String) {
+        #expect(Browser.suspiciousSwitch(in: ["--restart", argument]) == argument)
+    }
+
+    @Test func anOrdinaryStartIsFine() {
+        #expect(Browser.suspiciousSwitch(in: ["--origin-trial-disabled-features=A|B", "--restart", "--restart", "--flag-switches-begin", "--enable-features=X", "--flag-switches-end", "-psn_0_1", "https://example.com/--x"]) == nil)
+    }
+
+    /// The number of a closed connection goes to the next file.
+    @Test func aLateAnswerReachesNoOtherFile() throws {
+        final class Slow: Approver {
+            let asked = DispatchSemaphore(value: 0), answer = DispatchSemaphore(value: 0)
+            func ask(_ question: Question, until deadline: Date, cancelled: @escaping () -> Bool) -> Answer { .none }
+            func choose(_ question: SiteQuestion, until deadline: Date, cancelled: @escaping () -> Bool) -> SiteAnswer {
+                guard question.kind == .pickKey else { return .chosen("shop") }
+                asked.signal()
+                answer.wait()
+                return .denied
+            }
+        }
+        let folder = "/tmp/kcp\(getpid())"
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let person = Slow()
+        let sites = Sites(source: FakeLogins(), gate: Gate(approver: person), journal: try Journal(folder: folder + "/journal"), vaultMemory: .init(load: { nil }, save: { _ in }), limits: .init(patience: 0.2, connecting: 5), wakeBrowser: {})
+        let port = BrowserPort(sites: sites, socket: folder + "/s", extensionVersion: nil) { _, _ in nil }
+        Thread.detachNewThread { try? port.listen() }
+        let client = socket(AF_UNIX, SOCK_STREAM, 0)
+        for _ in 0..<100 where Wire.withAddress(folder + "/s", { connect(client, $0, $1) }) != 0 { usleep(20_000) }
+        try Wire.send(["type": "hello", "protocol": 1] as JSON, to: client)
+        _ = try Wire.receive(JSON.self, from: client)
+        guard case .task(let id, _) = try sites.answer(.saveSecret(page, clicks: ["Create"], prefix: nil, item: ItemQuery(item: "Shop"), field: "t"), caller) else { return }
+        _ = try Wire.receive(JSON.self, from: client)
+        try Wire.send(["type": "captured", "requestId": "r1", "taskId": .string(id), "origin": "https://example.com", "values": [key], "confirm": true] as JSON, to: client)
+        #expect(person.asked.wait(timeout: .now() + 10) == .success)
+        close(client)
+        for _ in 0..<200 where sites.isConnected { usleep(20_000) }
+        usleep(200_000)
+        let files = (0..<40).map { open("\(folder)/other\($0)", O_RDWR | O_CREAT, 0o600) }
+        person.answer.signal()
+        usleep(500_000)
+        #expect((0..<40).allSatisfy { FileManager.default.contents(atPath: "\(folder)/other\($0)") == Data() })
+        files.forEach { close($0) }
     }
 }

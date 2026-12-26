@@ -33,6 +33,8 @@ public final class Sites {
         var websites: [Website]
         var field: String
         var overwrites: Bool
+        /// Nothing says what the key looks like, so the person has to recognise it.
+        var isUnclear: Bool
     }
 
     /// An open window in the browser and what it may do.
@@ -113,11 +115,15 @@ public final class Sites {
     private var link: SiteLink?
     private var tasks: [String: Task] = [:]
     private var refusals: [String: Date] = [:]
+    /// Why the last browser that tried to connect may not.
+    private var turnedAwayFor: String?
     private let log = Logger(subsystem: Product.identifier, category: "sites")
 
     /// Called whenever the browser connects or leaves, on any thread.
     public var connectionChanged: ((Bool) -> Void)?
     public var isConnected: Bool { synced { link != nil } }
+    public var problem: String? { synced { link == nil ? turnedAwayFor : nil } }
+    func turnedAway(_ problem: String?) { synced { turnedAwayFor = problem } }
 
     public struct VaultMemory {
         var load: () -> String?
@@ -154,7 +160,9 @@ public final class Sites {
         }
         guard let address = Address(page.url), address.isFillable else { throw SourceError("url must be a full https address, without a username in it") }
         try check(request)
+        if Self.pressesButtons(request), address.whole == nil { throw SourceError("this address is too long to show to the person; open a shorter one") }
         guard let link = connected() else {
+            if let problem { throw SourceError("the browser extension may not connect: \(problem)") }
             throw SourceError("the browser extension is not connected. Ask the person to open Chrome, or to finish the Chrome step in \(Product.name)'s setup window")
         }
         let task = Task(caller, address, page.reason, link, action)
@@ -171,6 +179,13 @@ public final class Sites {
             task.finished.leave()
         }
         return wait(for: task)
+    }
+
+    private static func pressesButtons(_ request: SiteRequest) -> Bool {
+        switch request {
+        case .saveSecret, .enableTwoFactor, .saveRecoveryCodes: true
+        case .login, .createAccount, .wait, .confirmAccount: false
+        }
     }
 
     private func check(_ request: SiteRequest) throws {
@@ -309,7 +324,7 @@ public final class Sites {
             throw SourceError("the item \"\(item.title)\" is not saved for \(task.page.hostAndPort). If this is the right site, ask the person to add its address to the item in 1Password")
         }
         let field = line(field, limit: 100)
-        let target = Target(item: item, websites: described.websites, field: field, overwrites: try source.wouldOverwrite(field, in: item))
+        let target = Target(item: item, websites: described.websites, field: field, overwrites: try source.wouldOverwrite(field, in: item), isUnclear: (prefix ?? "").isEmpty)
         let details: [SiteQuestion.Detail] = [.clicks(clicks), target.overwrites ? .overwrites(field) : .newField(field)]
         _ = try ask(task, .saveSecret, details, [.init(id: item.id, label: item.title, vault: item.vault.name)], suggested: item.id)
         synced { task.entry.touch([item]) }
@@ -325,7 +340,9 @@ public final class Sites {
         guard !named.isEmpty else { throw noLogin(task, account) }
         let open = named.filter { !$0.details.hasCode }
         guard !open.isEmpty else { throw SourceError("the saved login already has a two-factor code in 1Password") }
-        let login = try pick(task, .enableTwoFactor, open, clicks.isEmpty && finishClicks.isEmpty ? [] : [.clicks(clicks + finishClicks)])
+        var details: [SiteQuestion.Detail] = clicks.isEmpty && finishClicks.isEmpty ? [] : [.clicks(clicks + finishClicks)]
+        details.append(.alsoSaves(Self.recoveryCodes))
+        let login = try pick(task, .enableTwoFactor, open, details)
         let window = Window(.twoFactor(login, site: site), task.link)
         let outcome = try self.open(task, window, ["mode": "twoFactor", "clicks": strings(clicks), "finishClicks": strings(finishClicks)])
         let (field, isUnknown) = window.saving.withLock { (window.codeField, window.isUnknown) }
@@ -387,7 +404,8 @@ public final class Sites {
         let subject = "\(task.caller.process) \(task.page.hostAndPort)"
         if let refused = synced({ refusals[subject] }), refused.timeIntervalSinceNow > -Self.refusalLasts { throw Stop(status: ["status": "denied"]) }
         let question = SiteQuestion(
-            kind: kind, caller: task.caller, address: task.page.shown, reason: task.reason, details: details, choices: choices, suggested: suggested)
+            kind: kind, caller: task.caller, address: kind == .login || kind == .createAccount ? task.page.shown : task.page.whole ?? task.page.shown, reason: task.reason,
+            details: details, choices: choices, suggested: suggested)
         switch gate.choose(question, cancelled: { [weak self] in self?.isOver(task) ?? true }) {
         case .chosen(let id) where choices.contains { $0.id == id }:
             synced {
@@ -562,7 +580,7 @@ public final class Sites {
                 for value in list("values") where !keys.contains(value) && value.wholeMatch(of: /[\x21-\x7e]{16,8192}/) != nil { keys.append(value) }
                 guard !keys.isEmpty else { return Self.no("nothing on the page looks like a key") }
                 var key = keys[0]
-                if keys.count > 1 || message["confirm"]?.bool == true {
+                if keys.count > 1 || target.isUnclear || message["confirm"]?.bool == true {
                     guard let picked = pickKey(task, target, keys) else { return Self.no("no key was chosen", declined: true) }
                     key = picked
                 }

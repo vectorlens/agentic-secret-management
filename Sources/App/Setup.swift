@@ -31,12 +31,15 @@ final class Setup: ObservableObject {
     private let connect: (String, OnePassword) -> Void
     private let journal: Journal
     private let isChromeConnected: () -> Bool
+    /// Why Chrome was not let in.
+    private let chromeRefusal: () -> String?
+    let isChromeReadable = BrowserFiles.letsScriptsIn
     private let started = Date()
     private var timer: Timer?
 
     /// `connect` gets a source that has just been let into the account.
-    init(journal: Journal, isChromeConnected: @escaping () -> Bool, connect: @escaping (String, OnePassword) -> Void) {
-        (self.journal, self.isChromeConnected, self.connect) = (journal, isChromeConnected, connect)
+    init(journal: Journal, isChromeConnected: @escaping () -> Bool, chromeRefusal: @escaping () -> String?, connect: @escaping (String, OnePassword) -> Void) {
+        (self.journal, self.isChromeConnected, self.chromeRefusal, self.connect) = (journal, isChromeConnected, chromeRefusal, connect)
         account = Settings.load().account ?? ""
         isChromeSkipped = Settings.load().isSetUp == true && Settings.load().usesBrowser != true
         if Settings.load().isSetUp == true { opensAtLogin = OpenAtLogin.isOn }
@@ -44,7 +47,7 @@ final class Setup: ObservableObject {
 
     /// For samples of the window.
     init(sample: Step, isOpened: Bool = false) {
-        (journal, isChromeConnected, connect) = (try! Journal(folder: NSTemporaryDirectory() + "keychaperone-sample"), { false }, { _, _ in })
+        (journal, isChromeConnected, chromeRefusal, connect) = (try! Journal(folder: NSTemporaryDirectory() + "keychaperone-sample"), { false }, { nil }, { _, _ in })
         account = "Acme"
         if sample.rawValue > 0 { vaults = 12 }
         hasClaude = sample.rawValue > 1
@@ -80,6 +83,7 @@ final class Setup: ObservableObject {
         let before = current
         set(\.hasClaude, ClaudeCode.isConnected)
         set(\.hasChrome, isChromeConnected())
+        if isChromeOpened { set(\.chromeProblem, chromeRefusal()) }
         set(\.wasUsed, !journal.entries(since: started).isEmpty)
         if current != before { (opened, staysInFront) = (nil, false) }
     }

@@ -41,10 +41,21 @@ export const enableTwoFactor = async (
   let focused = false;
   let previousSetup = "";
   let previousCodes = "";
+  /** The button that brought up the secret. */
+  let opener: string | undefined;
+  let presses = 0;
 
   const close = async (outcome: Outcome): Promise<Outcome> => {
     await window.close();
     return outcome;
+  };
+  /** Many sites answer a wrong code by starting over, on a page without a code field. */
+  const startedOver = async (frames: Frame[]): Promise<boolean> => {
+    if (await findSetup(window, frames, true)) return true;
+    const label = opener;
+    if (label === undefined) return false;
+    const seen = await Promise.all(frames.map((frame) => window.run(frame, (name) => globalThis.keychaperone!.canClick(name), label)));
+    return seen.some((result) => result !== null && result !== "missing");
   };
   const askPerson = async (): Promise<void> => {
     if (focused) return;
@@ -76,8 +87,11 @@ export const enableTwoFactor = async (
     }
     const { frames } = view;
 
+    if (!codeSent) {
+      // Lists of orders or devices look the same as recovery codes, which a site gives out once it has accepted a code.
+      for (const { code } of await recoveryCodes(window, frames)) codesBefore.add(code);
+    }
     if (!stored) {
-      if (!started) for (const { code } of await recoveryCodes(window, frames)) codesBefore.add(code);
       const setup = await findSetup(window, frames, started);
       const current = setup?.candidates.join("\n") ?? "";
       if (setup && current === previousSetup) {
@@ -92,6 +106,7 @@ export const enableTwoFactor = async (
       if (setup) continue;
       const press = await presser.press(frames);
       if (press === "pressed") {
+        opener = clicks[presses++];
         started = true;
         progressAt = Date.now();
       }
@@ -99,7 +114,7 @@ export const enableTwoFactor = async (
       continue;
     }
 
-    if (!codesSaved && storeAttempts < MAX_STORE_ATTEMPTS) {
+    if (codeSent && !codesSaved && storeAttempts < MAX_STORE_ATTEMPTS) {
       const found = (await recoveryCodes(window, frames)).filter(({ code }) => !codesBefore.has(code));
       const current = found.map(({ code }) => code).join("\n");
       if (found[0] && current === previousCodes) {
@@ -114,9 +129,11 @@ export const enableTwoFactor = async (
     if (confirmedAt === null) {
       const field = await findCodeField(window, frames);
       if (codeSent) {
-        settled = field ? 0 : settled + 1;
+        const isOpen = field !== null || (await startedOver(frames));
+        settled = isOpen ? 0 : settled + 1;
+        // The page with the codes may also have a field, for turning it off again.
         if (settled >= SETTLED_POLLS || codesSaved) confirmedAt = Date.now();
-        else if (field && Date.now() - progressAt > PATIENCE_MS) await askPerson();
+        else if (isOpen && Date.now() - progressAt > PATIENCE_MS) await askPerson();
         continue;
       }
       if (!field) {
