@@ -13,7 +13,11 @@ import (
 )
 
 // fake holds one vault. Items in the vault "slow" wait until release is closed.
-type fake struct{ release chan struct{} }
+type fake struct {
+	// Only what a test calls is written out below.
+	source
+	release chan struct{}
+}
 
 func (f fake) vaults(context.Context) ([]vault, error) {
 	return []vault{{ID: "v1", Name: "Development", Version: 3}}, nil
@@ -111,7 +115,7 @@ func TestAnswersAndErrorsCarryTheRequestID(t *testing.T) {
 
 func TestSlowCallDoesNotHoldUpAnother(t *testing.T) {
 	release := make(chan struct{})
-	c := start(t, fake{release})
+	c := start(t, fake{release: release})
 	c.send(request{ID: 1, Method: "items", Vault: "slow"})
 	c.send(request{ID: 2, Method: "vaults"})
 	if r := c.receive(); r.ID != 2 {

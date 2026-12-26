@@ -1,0 +1,79 @@
+import AppKit
+import Broker
+
+/// The question before something happens on a website.
+func siteWindow(for question: SiteQuestion) -> (NSAlert, SiteChoice) {
+    let alert = NSAlert()
+    let host = String(question.address.prefix { $0 != "/" })
+    let agent = question.caller.agent
+    alert.icon = NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
+    alert.messageText =
+        switch question.kind {
+        case .login: t("Let %@ sign in to %@?", agent, host)
+        case .createAccount: t("Let %@ create an account on %@?", agent, host)
+        case .saveSecret: t("Let %@ create a key on %@?", agent, host)
+        case .enableTwoFactor: t("Let %@ turn on two-factor codes on %@?", agent, host)
+        case .saveRecoveryCodes: t("Let %@ save the recovery codes from %@?", agent, host)
+        case .pickKey: t("Which of these is the key?")
+        }
+    let choice = SiteChoice(question)
+    addButtons(alert)
+    choice.allow = alert.buttons[0]
+    let first = question.choices[0]
+    var what = [Fact(t("Page"), question.address, .strong)]
+    if question.kind == .createAccount {
+        what += [Fact(t("Item"), first.label, .strong), Fact(t("Save in"), question.choices.count == 1 ? Fact.text(first.vault, .strong) : choice.list)]
+    } else if question.choices.count == 1 {
+        what += [Fact(question.kind == .pickKey ? t("Key") : t("Item"), first.label, .strong), Fact(t("Vault"), first.vault, .strong)]
+    } else {
+        what.append(Fact(question.kind == .pickKey ? t("Key") : t("Account"), choice.list))
+    }
+    alert.accessoryView = FactsView([what, question.details.map(fact)] + whoAsks(question.caller, question.reason))
+    return (alert, choice)
+}
+
+private func fact(_ detail: SiteQuestion.Detail) -> Fact {
+    switch detail {
+    case .username(let name): Fact(t("Username"), line(name, limit: 100), .strong)
+    case .email(let address): Fact(t("Email"), line(address, limit: 100), .strong)
+    case .personal(let values): Fact(t("Details"), line(values.joined(separator: ", "), limit: 300))
+    case .earlierPassword: Fact(t("Password"), t("from an earlier attempt that was not finished"))
+    case .clicks(let labels): Fact(t("Presses"), labels.map { "“\(line($0, limit: 60))”" }.joined(separator: ", "), .strong)
+    case .newField(let name): Fact(t("Field"), t("%@ (new)", line(name, limit: 80)), .strong)
+    case .overwrites(let name): Fact(t("Field"), t("%@: replaces what is there now", line(name, limit: 80)), .warning)
+    case .item(let title): Fact(t("Item"), line(title, limit: 100), .strong)
+    case .otherAccount(let name): Fact(t("Careful"), t("the page shows a code for the account “%@”. Allow only if it is the same account", line(name, limit: 100)), .warning)
+    }
+}
+
+/// One of several accounts, vaults or keys.
+final class SiteChoice: NSObject {
+    let list = NSPopUpButton(frame: .zero, pullsDown: false)
+    weak var allow: NSButton? { didSet { changed() } }
+    private let question: SiteQuestion
+
+    init(_ question: SiteQuestion) {
+        self.question = question
+        super.init()
+        let isVault = question.kind == .createAccount
+        if question.suggested == nil {
+            list.menu?.addItem(NSMenuItem(title: isVault ? t("Choose a vault") : t("Choose one"), action: nil, keyEquivalent: ""))
+        }
+        for choice in question.choices {
+            // Not `addItem(withTitle:)`, which removes an earlier one with the same title.
+            list.menu?.addItem(NSMenuItem(title: line(isVault ? choice.vault : "\(choice.label), \(choice.vault)", limit: 120), action: nil, keyEquivalent: ""))
+        }
+        if let index = question.choices.firstIndex(where: { $0.id == question.suggested }) { list.selectItem(at: index) }
+        list.widthAnchor.constraint(equalToConstant: FactsView.contentWidth).isActive = true
+        list.target = self
+        list.action = #selector(changed)
+    }
+
+    var id: String? {
+        if question.choices.count == 1 { return question.choices[0].id }
+        let index = list.indexOfSelectedItem - (question.suggested == nil ? 1 : 0)
+        return question.choices.indices.contains(index) ? question.choices[index].id : nil
+    }
+
+    @objc private func changed() { allow?.isEnabled = id != nil }
+}

@@ -4,13 +4,30 @@ import LocalAuthentication
 
 /// A window and then a finger on the sensor. Runs on the main thread; the asking thread waits.
 final class ApprovalWindow: Approver {
+    func choose(_ question: SiteQuestion, until deadline: Date, cancelled: @escaping () -> Bool) -> SiteAnswer { .none }
     func ask(_ question: Question, until deadline: Date, cancelled: @escaping () -> Bool) -> Answer {
+        run(Answer.none, denied: .denied, until: deadline, cancelled) {
+            let (alert, choice) = Self.window(for: question)
+            return (alert, { Self.reason(question, choice) }, { .allowed(choice.breadth, choice.period) })
+        }
+    }
+
+    func choose(_ question: SiteQuestion, until deadline: Date, cancelled: @escaping () -> Bool) -> SiteAnswer {
+        run(SiteAnswer.none, denied: .denied, until: deadline, cancelled) {
+            let (alert, choice) = siteWindow(for: question)
+            return (alert, { t("continue on %@", question.address) }, { choice.id.map { .chosen($0) } ?? .denied })
+        }
+    }
+
+    private typealias Prepared<T> = (alert: NSAlert, reason: () -> String, allowed: () -> T)
+
+    private func run<T>(_ unanswered: T, denied: T, until deadline: Date, _ cancelled: () -> Bool, _ prepare: @escaping () -> Prepared<T>) -> T {
         let done = DispatchSemaphore(value: 0)
         let lock = NSLock()
-        var answer = Answer.none
+        var answer = unanswered
         var over = false
         let context = LAContext()
-        func finish(_ value: Answer) {
+        func finish(_ value: T) {
             lock.lock()
             defer { lock.unlock() }
             if !over { (answer, over) = (value, true); done.signal() }
@@ -23,16 +40,14 @@ final class ApprovalWindow: Approver {
         onMain {
             // The caller may have left before the window's turn came.
             if isOver() { return }
-            let (alert, choice) = Self.window(for: question)
+            let (alert, reason, allowed) = prepare()
             NSApp.activate()
-            guard alert.runModal() == .alertFirstButtonReturn, !isOver() else { return finish(.denied) }
-            context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: Self.reason(question, choice)) { confirmed, _ in
-                finish(confirmed ? .allowed(choice.breadth, choice.period) : .denied)
-            }
+            guard alert.runModal() == .alertFirstButtonReturn, !isOver() else { return finish(denied) }
+            context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason()) { confirmed, _ in finish(confirmed ? allowed() : denied) }
         }
         while done.wait(timeout: .now() + 0.3) == .timedOut {
             guard cancelled() || Date() > deadline else { continue }
-            finish(.none)
+            finish(unanswered)
             context.invalidate()
             onMain { if NSApp.modalWindow != nil { NSApp.abortModal() } }
         }
@@ -66,20 +81,8 @@ final class ApprovalWindow: Approver {
                 Fact(t("Secrets"), destination(question)),
             ],
             [Fact(t("Access to"), choice.scopes), Fact(t("For"), choice.periods)],
-            [
-                Fact(t("Project"), caller.project ?? t("no project"), caller.project == nil ? .normal : .strong),
-                Fact(t("Session"), line(caller.title, limit: 80), .strong),
-            ],
-            [
-                caller.step.map { Fact(t("Agent says"), "“\(line($0, limit: 160))”", .quiet) },
-                caller.task.map { Fact(t("You said"), "“\(line($0, limit: 120))”", .quiet) },
-            ].compactMap { $0 },
-        ])
-        alert.addButton(withTitle: t("Allow"))
-        // Return must not approve something the person was typing over.
-        alert.buttons[0].keyEquivalent = ""
-        alert.addButton(withTitle: t("Don’t Allow")).keyEquivalent = "\u{1b}"
-        alert.window.level = .floating
+        ] + whoAsks(caller, caller.step))
+        addButtons(alert)
         return (alert, choice)
     }
 
@@ -88,9 +91,30 @@ final class ApprovalWindow: Approver {
         case .run: t("go to the program %@", question.program ?? "")
         case .read: t("go to a command the agent chose")
         case .access: t("can be used by the agent’s commands")
-        case .search, .show: t("not shown")
+        default: t("not shown")
         }
     }
+}
+
+func whoAsks(_ caller: Caller, _ reason: String?) -> [[Fact]] {
+    [
+        [
+            Fact(t("Project"), caller.project ?? t("no project"), caller.project == nil ? .normal : .strong),
+            Fact(t("Session"), line(caller.title, limit: 80), .strong),
+        ],
+        [
+            reason.map { Fact(t("Agent says"), "“\(line($0, limit: 160))”", .quiet) },
+            caller.task.map { Fact(t("You said"), "“\(line($0, limit: 120))”", .quiet) },
+        ].compactMap { $0 },
+    ]
+}
+
+func addButtons(_ alert: NSAlert) {
+    alert.addButton(withTitle: t("Allow"))
+    // Return must not approve something the person was typing over.
+    alert.buttons[0].keyEquivalent = ""
+    alert.addButton(withTitle: t("Don’t Allow")).keyEquivalent = "\u{1b}"
+    alert.window.level = .floating
 }
 
 /// How much and for how long. The narrowest scope is chosen in advance.

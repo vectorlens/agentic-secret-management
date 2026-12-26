@@ -13,7 +13,7 @@ public final class Catalog {
     private let freshness: TimeInterval
     // One at a time: agents starting together then ask once, and 1Password is not faster with more.
     private let lock = NSLock()
-    private var vaults: [(vault: VaultName, version: Int)] = []
+    private var vaults: [ListedVault] = []
     private var read = Date.distantPast
     private var shelves: [String: Shelf] = [:]
 
@@ -52,6 +52,34 @@ public final class Catalog {
         throw SourceError("\(found.count) items are called \"\(name)\"\(place); use one of: \(choices)")
     }
 
+    /// Items of the kind that signs in to websites, saved for this very address.
+    func logins(for page: Address) throws -> [(item: ItemName, websites: [Website])] {
+        lock.lock()
+        defer { lock.unlock() }
+        // Always current: the person may have just added the address the last attempt was missing.
+        try refresh(olderThan: 0)
+        return try contents(nil).readable.flatMap { place in
+            place.items.filter { $0.category == "Login" && page.mayShowForm(of: $0.websites) }
+                .map { (ItemName(id: $0.id, title: line($0.title, limit: 100), vault: place.vault), $0.websites) }
+        }
+    }
+
+    /// Every vault that can be read, the person's own one first.
+    func readableVaults() throws -> [VaultName] {
+        lock.lock()
+        defer { lock.unlock() }
+        try refresh(olderThan: freshness)
+        let readable = Set(try contents(nil).readable.map(\.vault))
+        return (vaults.filter(\.isPersonal) + vaults.filter { !$0.isPersonal }).map(\.vault).filter(readable.contains)
+    }
+
+    /// Makes the next search see an item that was just created.
+    func forget() {
+        lock.lock()
+        defer { lock.unlock() }
+        read = .distantPast
+    }
+
     private func matching(_ query: ItemQuery) throws -> [ItemName] {
         let all = try contents(query.vault).readable.flatMap { place in
             place.items.filter { matches(query.item, $0.id, $0.title) }
@@ -60,7 +88,7 @@ public final class Catalog {
         return all.filter { $0.id == query.item }.first.map { [$0] } ?? all
     }
 
-    private func places(_ name: String?) throws -> [(vault: VaultName, version: Int)] {
+    private func places(_ name: String?) throws -> [ListedVault] {
         guard let name else { return vaults }
         let found = vaults.filter { matches(name, $0.vault.id, $0.vault.name) }
         if found.isEmpty { throw SourceError("there is no vault \"\(line(name, limit: 80))\"") }
@@ -69,7 +97,7 @@ public final class Catalog {
 
     private func refresh(olderThan age: TimeInterval) throws {
         guard -read.timeIntervalSinceNow >= age else { return }
-        vaults = try source.vaults().map { (VaultName(id: $0.vault.id, name: line($0.vault.name, limit: 80)), $0.version) }
+        vaults = try source.vaults().map { ListedVault(vault: VaultName(id: $0.vault.id, name: line($0.vault.name, limit: 80)), version: $0.version, isPersonal: $0.isPersonal) }
         read = Date()
         let known = Set(vaults.map(\.vault.id))
         shelves = shelves.filter { known.contains($0.key) }
@@ -90,7 +118,7 @@ public final class Catalog {
     }
 
     /// Four at once, since the first search across a large account would otherwise take over a minute.
-    private func fill(_ places: [(vault: VaultName, version: Int)]) throws {
+    private func fill(_ places: [ListedVault]) throws {
         let results = NSLock()
         var failure: Error?
         let queue = OperationQueue()

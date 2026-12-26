@@ -19,6 +19,8 @@ public struct Entry: Codable {
     public var items: [String] = []
     /// The program that got the secrets from `run`.
     public var program: String?
+    /// The page, for what was done in the browser.
+    public var address: String?
     public var outcome = Outcome.failed
     /// What the person agreed to, when asked.
     public var consent: String?

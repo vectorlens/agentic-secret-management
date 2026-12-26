@@ -9,6 +9,7 @@ public final class Server {
     private let catalog: Catalog
     private let gate: Gate
     private let journal: Journal
+    private let sites: Sites?
     private let recogniser: Recogniser
     /// The code hash of the only program allowed to connect.
     private let client: Data
@@ -19,41 +20,25 @@ public final class Server {
 
     private static let mostCalls = 64
 
-    public init(source: SecretSource, gate: Gate, journal: Journal, recogniser: Recogniser, client: Data, socket: String) {
+    /// Without `sites`, nothing is done in a browser.
+    public init(source: SecretSource, gate: Gate, journal: Journal, sites: Sites? = nil, recogniser: Recogniser, client: Data, socket: String) {
+        self.sites = sites
         (self.source, self.gate, self.journal) = (source, gate, journal)
         (self.recogniser, self.client, socketPath) = (recogniser, client, socket)
-        catalog = Catalog(source: source)
+        catalog = sites?.catalog ?? Catalog(source: source)
     }
 
     /// Accepts calls until the socket fails.
     public func listen() throws {
-        unlink(socketPath)
-        let listener = socket(AF_UNIX, SOCK_STREAM, 0)
-        _ = fcntl(listener, F_SETFD, FD_CLOEXEC)
-        let mask = umask(0o177)
-        let bound = Wire.withAddress(socketPath) { bind(listener, $0, $1) }
-        umask(mask)
-        guard bound == 0, Darwin.listen(listener, 64) == 0 else { throw WireError.system(errno) }
-        while true {
-            let connection = accept(listener, nil, nil)
-            if connection < 0 {
-                if errno == EINTR || errno == ECONNABORTED { continue }
-                // Too many open files passes as calls finish.
-                if errno == EMFILE || errno == ENFILE { usleep(200_000); continue }
-                throw WireError.system(errno)
-            }
-            _ = fcntl(connection, F_SETFD, FD_CLOEXEC)
-            _ = fcntl(connection, F_SETNOSIGPIPE, 1)
+        try acceptConnections(at: socketPath) { [self] connection in
             let busy = count(1) > Self.mostCalls
-            Thread.detachNewThread { [self] in
-                defer {
-                    close(connection)
-                    _ = count(-1)
-                }
-                Wire.setTimeout(connection, seconds: 5)
-                if busy { return refuse(connection, "too many calls at once; try again in a moment") }
-                serve(connection)
+            defer {
+                close(connection)
+                _ = count(-1)
             }
+            Wire.setTimeout(connection, seconds: 5)
+            if busy { return refuse(connection, "too many calls at once; try again in a moment") }
+            serve(connection)
         }
     }
 
@@ -83,6 +68,7 @@ public final class Server {
         guard let (caller, agent) = recogniser.caller(above: peer.pid) else {
             return refuse(connection, "only commands run by a supported AI agent are answered")
         }
+        if case .site(let request) = request { return serve(request, caller, connection) }
         var entry = Entry(caller: caller, action: request.action)
         let reply: Reply
         do {
@@ -108,6 +94,16 @@ public final class Server {
         // Dated when it ends: a call can wait minutes for an answer.
         entry.at = Date()
         journal.add(entry)
+        try? Wire.send(reply, to: connection)
+    }
+
+    /// Tasks on websites outlive the call and write their own entries in the journal.
+    private func serve(_ request: SiteRequest, _ caller: Caller, _ connection: Int32) {
+        guard let sites else { return refuse(connection, "this app has no browser") }
+        let reply: Reply
+        do { reply = try sites.answer(request, caller) } catch {
+            reply = .refused((error as? SourceError)?.message ?? "something went wrong in the app; its log has the details")
+        }
         try? Wire.send(reply, to: connection)
     }
 
@@ -147,6 +143,8 @@ public final class Server {
         case .read(let reference):
             return .values(try secrets([reference], Question(caller: caller, action: .read, items: []), &entry, cancelled))
 
+        case .site: throw SourceError("not here")
+
         case .run(let program, let variables):
             let name = line((program as NSString).lastPathComponent, limit: 60)
             entry.program = name
@@ -184,6 +182,7 @@ extension Request {
         case .access: .access
         case .read: .read
         case .run: .run
+        case .site: .login
         }
     }
 }
@@ -191,7 +190,7 @@ extension Request {
 extension Entry {
     init(caller: Caller, action: Action) { (self.caller, self.action) = (caller, action) }
 
-    fileprivate mutating func touch(_ items: [ItemName]) {
+    mutating func touch(_ items: [ItemName]) {
         self.items = items.prefix(40).map(\.title)
         vaults = distinct(items.map(\.vault.name))
     }

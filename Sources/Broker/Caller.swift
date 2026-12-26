@@ -34,15 +34,7 @@ public struct Agent {
 
     /// `team` is the developer team in the program's Apple signature.
     public init(name: String, team: String) {
-        var requirement: SecRequirement?
-        let text = "anchor apple generic and certificate leaf[subject.OU] = \"\(team)\""
-        SecRequirementCreateWithString(text as CFString, [], &requirement)
-        self.init(name: name) { pid in
-            var code: SecCode?
-            guard let requirement, SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributePid: pid] as CFDictionary, [], &code) == errSecSuccess, let code
-            else { return false }
-            return SecCodeCheckValidity(code, [], requirement) == errSecSuccess
-        }
+        self.init(name: name) { isSigned($0, "anchor apple generic and certificate leaf[subject.OU] = \"\(team)\"") }
     }
 
     public static let known = [claude, Agent(name: "Codex", team: "2DC432GLL2")]

@@ -54,6 +54,19 @@ struct Peer {
     }
 }
 
+/// Whether a running program's signature is intact and meets a requirement, written in Apple's code signing language.
+func isSigned(_ pid: pid_t, _ requirement: String) -> Bool {
+    var parsed: SecRequirement?
+    var code: SecCode?
+    guard SecRequirementCreateWithString(requirement as CFString, [], &parsed) == errSecSuccess, let parsed,
+        SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributePid: pid] as CFDictionary, [], &code) == errSecSuccess, let code
+    else { return false }
+    return SecCodeCheckValidity(code, [], parsed) == errSecSuccess
+}
+
+/// Code hash of the program at the other end of a socket.
+public func codeHash(ofPeer socket: Int32) -> Data? { Peer(of: socket)?.codeHash }
+
 /// The hash of a program on disk.
 public func codeHash(ofFile path: String) -> Data? {
     var file: SecStaticCode?

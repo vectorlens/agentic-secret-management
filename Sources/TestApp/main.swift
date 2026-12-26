@@ -23,6 +23,22 @@ struct FileApprover: Approver {
         }
         return .none
     }
+
+    /// `site` in the test folder holds the ID to choose, or "no".
+    func choose(_ question: SiteQuestion, until deadline: Date, cancelled: @escaping () -> Bool) -> SiteAnswer {
+        let choices = question.choices.map { "\($0.id)=\($0.label)@\($0.vault)" }.joined(separator: ",")
+        let log = open(folder + "/questions", O_WRONLY | O_APPEND | O_CREAT, 0o600)
+        try? Wire.write(Array("\(question.kind)|\(question.address)|\(choices)|\(question.details)\n".utf8), to: log)
+        close(log)
+        while Date() < deadline, !cancelled() {
+            let answer = (try? String(contentsOfFile: folder + "/site", encoding: .utf8)) ?? ""
+            if answer == "no" { return .denied }
+            if answer == "suggested", let id = question.suggested { return .chosen(id) }
+            if !answer.isEmpty { return .chosen(answer) }
+            usleep(20_000)
+        }
+        return .none
+    }
 }
 
 signal(SIGPIPE, SIG_IGN)
@@ -33,7 +49,15 @@ let helper = CommandLine.arguments[3]
 let agent = Agent(name: "Test agent") { pid in
     ((try? String(contentsOfFile: folder.path + "/agents", encoding: .utf8)) ?? "").split(separator: "\n").contains(Substring("\(pid)"))
 }
-let server = Server(
-    source: OnePassword(helper: helper, account: "Test", patience: 3), gate: Gate(approver: FileApprover(folder: folder.path), answerTime: 2),
-    journal: try Journal(folder: folder.journal), recogniser: Recogniser(agents: [agent]), client: codeHash(ofFile: cli)!, socket: folder.socket)
+let source = OnePassword(helper: helper, account: "Test", patience: 3)
+let gate = Gate(approver: FileApprover(folder: folder.path), answerTime: 2)
+let journal = try Journal(folder: folder.journal)
+let sites = Sites(source: source, gate: gate, journal: journal, vaultMemory: .init(load: { nil }, save: { _ in }), patience: 5, connecting: 5, wakeBrowser: {})
+if CommandLine.arguments.count > 4 {
+    // Which browser started the relay is not checked: tests use one of their own.
+    let relay = codeHash(ofFile: CommandLine.arguments[4])!
+    let port = BrowserPort(sites: sites, socket: folder.browserSocket, extensionVersion: nil) { _, hash in hash == relay ? nil : "not the relay" }
+    Thread.detachNewThread { try? port.listen() }
+}
+let server = Server(source: source, gate: gate, journal: journal, sites: sites, recogniser: Recogniser(agents: [agent]), client: codeHash(ofFile: cli)!, socket: folder.socket)
 try server.listen()

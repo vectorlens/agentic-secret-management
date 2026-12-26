@@ -19,6 +19,8 @@ type vault struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Version uint32 `json:"version"`
+	// The vault that belongs to this person alone.
+	Personal bool `json:"personal"`
 }
 
 type website struct {
@@ -56,11 +58,44 @@ type resolved struct {
 	Error     string `json:"error,omitempty"`
 }
 
+// login is what a sign-in window is chosen by. Of the values, only the username is in it.
+type login struct {
+	Username string `json:"username"`
+	// The item has a two-factor code that a site has accepted.
+	HasCode     bool `json:"hasCode"`
+	Unconfirmed bool `json:"unconfirmed"`
+}
+
+type newLogin struct{ vault, title, username, website string }
+
+type secretField struct {
+	label, value string
+	// What the person agreed to. A field that appeared since then is not overwritten.
+	overwrite bool
+}
+
+type stored struct {
+	Reference string `json:"reference"`
+}
+
 type source interface {
 	vaults(context.Context) ([]vault, error)
 	items(ctx context.Context, vault string) ([]overview, error)
 	item(ctx context.Context, vault, id string) (item, error)
 	resolve(ctx context.Context, references []string) ([]resolved, error)
+
+	login(ctx context.Context, vault, item string) (login, error)
+	// signInValue is "" when the item has no such value. The kind is "username", "password" or "otp".
+	signInValue(ctx context.Context, vault, item, kind string) (string, error)
+	createLogin(ctx context.Context, made newLogin) (string, error)
+	confirmLogin(ctx context.Context, vault, item string) error
+	// checkSecret says whether storeSecret would overwrite, or why it cannot write.
+	checkSecret(ctx context.Context, vault, item, label string) (bool, error)
+	storeSecret(ctx context.Context, vault, item string, secret secretField) (stored, error)
+	// addCode answers with the ID of the new field, marked as unconfirmed.
+	addCode(ctx context.Context, vault, item, address string) (string, error)
+	code(ctx context.Context, vault, item, field string) (string, error)
+	confirmCode(ctx context.Context, vault, item, field string) error
 }
 
 type request struct {
@@ -69,6 +104,14 @@ type request struct {
 	Vault      string   `json:"vault"`
 	Item       string   `json:"item"`
 	References []string `json:"references"`
+	Kind       string   `json:"kind"`
+	Title      string   `json:"title"`
+	Username   string   `json:"username"`
+	Website    string   `json:"website"`
+	Field      string   `json:"field"`
+	Label      string   `json:"label"`
+	Value      string   `json:"value"`
+	Overwrite  bool     `json:"overwrite"`
 }
 
 type response struct {
@@ -77,9 +120,14 @@ type response struct {
 	Error  string `json:"error,omitempty"`
 	// The person's account sees the vault but may not read it.
 	Denied bool `json:"denied,omitempty"`
+	// Something was being saved and may have gone through.
+	Unsure bool `json:"unsure,omitempty"`
 }
 
-var errNoAccess = errors.New("this account may not read that vault")
+var (
+	errNoAccess = errors.New("this account may not read that vault")
+	errUnsure   = errors.New("it may have been saved")
+)
 
 // serve answers until the input ends. Answers can come in a different order than the requests.
 func serve(in io.Reader, out io.Writer, from source) error {
@@ -105,7 +153,7 @@ func serve(in io.Reader, out io.Writer, from source) error {
 			result, err := answer(ctx, asked, from)
 			reply := response{ID: asked.ID, Result: result}
 			if err != nil {
-				reply = response{ID: asked.ID, Error: err.Error(), Denied: errors.Is(err, errNoAccess)}
+				reply = response{ID: asked.ID, Error: err.Error(), Denied: errors.Is(err, errNoAccess), Unsure: errors.Is(err, errUnsure)}
 			}
 			writing.Lock()
 			defer writing.Unlock()
@@ -125,6 +173,24 @@ func answer(ctx context.Context, asked request, from source) (any, error) {
 		return from.item(ctx, asked.Vault, asked.Item)
 	case "resolve":
 		return from.resolve(ctx, asked.References)
+	case "login":
+		return from.login(ctx, asked.Vault, asked.Item)
+	case "signInValue":
+		return from.signInValue(ctx, asked.Vault, asked.Item, asked.Kind)
+	case "createLogin":
+		return from.createLogin(ctx, newLogin{asked.Vault, asked.Title, asked.Username, asked.Website})
+	case "confirmLogin":
+		return true, from.confirmLogin(ctx, asked.Vault, asked.Item)
+	case "checkSecret":
+		return from.checkSecret(ctx, asked.Vault, asked.Item, asked.Label)
+	case "storeSecret":
+		return from.storeSecret(ctx, asked.Vault, asked.Item, secretField{asked.Label, asked.Value, asked.Overwrite})
+	case "addCode":
+		return from.addCode(ctx, asked.Vault, asked.Item, asked.Value)
+	case "code":
+		return from.code(ctx, asked.Vault, asked.Item, asked.Field)
+	case "confirmCode":
+		return true, from.confirmCode(ctx, asked.Vault, asked.Item, asked.Field)
 	default:
 		return nil, fmt.Errorf("unknown method %q", asked.Method)
 	}
