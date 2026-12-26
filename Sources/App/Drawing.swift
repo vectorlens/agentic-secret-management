@@ -31,13 +31,13 @@ func drawWindows(into folder: String) {
         ("signup", site(.createAccount, [.username("anna@example.com"), .personal(["Anna", "Example Ltd"])], [("Shop panel", "Work"), ("Shop panel", "Personal")], suggested: 1)),
         ("key", site(.saveSecret, [.clicks(["Create token", "Confirm"]), .overwrites("token")], [("Shop panel", "Work")], suggested: 0)),
     ] { draw(siteWindow(for: question).0, name) }
-    for step in Setup.Step.allCases {
-        let view = NSHostingView(rootView: SetupView(setup: Setup(sample: step), finish: {}).background(Color(nsColor: .windowBackgroundColor)))
+    for (name, setup) in Setup.Step.allCases.map({ ("setup-\($0.rawValue + 1)", Setup(sample: $0)) }) + [("setup-3-opened", Setup(sample: .chrome, isOpened: true))] {
+        let view = NSHostingView(rootView: SetupView(setup: setup, finish: {}).background(Color(nsColor: .windowBackgroundColor)))
         view.setFrameSize(view.fittingSize)
         // Controls look switched off outside a window.
         let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = view
-        draw(view, "setup-\(step.rawValue + 1)")
+        draw(view, name)
     }
 
     func draw(_ alert: NSAlert, _ name: String) {

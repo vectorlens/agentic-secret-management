@@ -1,5 +1,6 @@
 import AppKit
 import Broker
+import Combine
 import Shared
 import SwiftUI
 
@@ -8,6 +9,7 @@ final class SetupWindow: NSObject, NSWindowDelegate {
     private let window: NSWindow
     private let setup: Setup
     private let closed: () -> Void
+    private var following: AnyCancellable?
 
     init(_ setup: Setup, closed: @escaping () -> Void) {
         (self.setup, self.closed) = (setup, closed)
@@ -23,6 +25,17 @@ final class SetupWindow: NSObject, NSWindowDelegate {
             self?.window.close()
         }))
         window.center()
+        following = setup.$staysInFront.removeDuplicates().dropFirst().sink { [weak self] in self?.stand(inFront: $0) }
+    }
+
+    /// Out of the way at the bottom left: Chrome's switch for Developer mode is at the top right.
+    private func stand(inFront: Bool) {
+        window.level = inFront ? .floating : .normal
+        guard let screen = window.screen?.visibleFrame else { return }
+        if inFront { window.setFrameOrigin(NSPoint(x: screen.minX + 24, y: screen.minY + 24)) } else {
+            window.center()
+            if setup.hasChrome { NSApp.activate() }
+        }
     }
 
     func show() {
@@ -140,7 +153,7 @@ private struct StepView: View {
         ])
         HStack {
             TextField(t("Account name"), text: $setup.account).textFieldStyle(.roundedBorder).onSubmit(setup.connectAccount)
-            Button(t("Open 1Password"), action: openOnePassword)
+            Button(t("Open 1Password"), action: setup.openOnePassword)
         }
         HStack(spacing: 12) {
             MainButton(setup.hasAccount ? t("Change account") : t("Connect"), isMain: isCurrent, action: setup.connectAccount)
@@ -173,10 +186,12 @@ private struct StepView: View {
                         t("Drag this icon onto that page."),
                     ])
                 }
+                Text(t("If that does not work, click **Load unpacked** there and drop the icon into the window that opens.").markdown)
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 12) {
                     Waiting(t("Waiting for the extension"))
                     Spacer()
-                    Button(t("Open the page again"), action: setup.openChrome)
+                    Button(t("Open again"), action: setup.openChrome)
                     Button(t("Show in Finder"), action: setup.showExtension)
                 }
             } else {
@@ -200,14 +215,6 @@ private struct StepView: View {
             Text(t("You will find it in the menu bar, under the key.")).foregroundStyle(.secondary)
         }
     }
-
-    private func openOnePassword() {
-        if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.1password.1password") {
-            NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
-        } else {
-            NSWorkspace.shared.open(URL(string: "https://1password.com/downloads/mac/")!)
-        }
-    }
 }
 
 private struct MainButton: View {
@@ -220,6 +227,10 @@ private struct MainButton: View {
     }
 }
 
+private extension String {
+    var markdown: AttributedString { (try? AttributedString(markdown: self)) ?? AttributedString(self) }
+}
+
 private struct Points: View {
     let texts: [String]
     init(_ texts: [String]) { self.texts = texts }
@@ -228,7 +239,7 @@ private struct Points: View {
             ForEach(Array(texts.enumerated()), id: \.offset) { index, text in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("\(index + 1).").foregroundStyle(.secondary).monospacedDigit()
-                    Text(LocalizedStringKey(text)).fixedSize(horizontal: false, vertical: true)
+                    Text(text.markdown).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -241,7 +252,7 @@ private struct Waiting: View {
     var body: some View {
         HStack(spacing: 8) {
             ProgressView().controlSize(.small)
-            Text(text).foregroundStyle(.secondary)
+            Text(text).foregroundStyle(.secondary).fixedSize()
         }
     }
 }

@@ -97,7 +97,7 @@
 "On the page that opened, turn on **Developer mode** in the top right corner." = "Na otwartej stronie włącz **Tryb dewelopera** w prawym górnym rogu.";
 "Drag this icon onto that page." = "Przeciągnij tę ikonę na tę stronę.";
 "Waiting for the extension" = "Czekam na wtyczkę";
-"Open the page again" = "Otwórz stronę ponownie";
+"Open again" = "Otwórz ponownie";
 "Show in Finder" = "Pokaż w Finderze";
 "Add to Chrome" = "Dodaj do Chrome";
 "Skip" = "Pomiń";
@@ -109,7 +109,7 @@
 "Sign me in to GitHub in Chrome." = "Zaloguj mnie na GitHuba w Chrome.";
 "Open %@ when this Mac starts" = "Otwieraj %@ razem z Makiem";
 "Done" = "Gotowe";
-"You will find it in the menu bar, under the key." = "Znajdziesz ją w pasku menu, pod ikoną klucza.";
+"You will find it in the menu bar, under the key." = "Aplikację znajdziesz w pasku menu, pod ikoną klucza.";
 "Copy" = "Kopiuj";
 "Copied" = "Skopiowano";
 "Claude Code is not on this Mac. Install it, then come back." = "Na tym Macu nie ma Claude Code. Zainstaluj go i wróć tutaj.";
@@ -124,3 +124,4 @@
 "Select All" = "Zaznacz wszystko";
 "Close" = "Zamknij";
 "connected" = "połączone";
+"If that does not work, click **Load unpacked** there and drop the icon into the window that opens." = "Jeśli to nie zadziała, kliknij tam **Załaduj rozpakowane** i upuść ikonę w oknie, które się otworzy.";
