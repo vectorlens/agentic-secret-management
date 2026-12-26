@@ -45,7 +45,7 @@ while True:
     elif method == "items": reply["result"] = ITEMS[asked["vault"]]
     elif method == "item":
         item = next(i for i in ITEMS[asked["vault"]] if i["id"] == asked["item"])
-        reply["result"] = {**item, "fields": [{"id": "f1", "label": "credential", "type": "Concealed"}], "files": []}
+        reply["result"] = {**item, "fields": [{"id": "f1", "label": "credential", "type": "Concealed"}], "files": [], "addresses": item.get("addresses", [])}
     elif method != "resolve": reply["result"] = site(method, asked)
     else:
         reply["result"] = [{"reference": r, "error": "no such field"} if r.endswith("/nope") else

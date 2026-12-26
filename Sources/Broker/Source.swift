@@ -84,6 +84,8 @@ public struct DescribedItem: Codable {
     }
     public var category: String
     public var websites: [Website]
+    /// Sites named in fields, since only some kinds of items have websites. Enough to save a key there, not to sign in.
+    public var addresses: [Website] = []
     public var fields: [Field]
     public var files: [String]
 }

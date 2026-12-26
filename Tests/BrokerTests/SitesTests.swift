@@ -14,13 +14,15 @@ final class FakeLogins: LoginSource {
     var saved: [String] = []
     var failure: SourceError?
     var overwrites = true
+    /// What describing an item gives instead of its website.
+    var addresses: [Website]?
 
     func vaults() -> [ListedVault] { [ListedVault(vault: vaultA, version: 1), ListedVault(vault: vaultB, version: 1, isPersonal: true)] }
     func items(in vault: VaultName) -> [ListedItem] {
         guard vault == vaultA else { return [] }
         return titles.sorted { $0.key < $1.key }.map { ListedItem(id: $0.key, title: $0.value, category: "Login", websites: [Website(url: "https://example.com", fill: .site)], tags: []) }
     }
-    func describe(_ item: ItemName) -> DescribedItem { DescribedItem(category: "Login", websites: [Website(url: "https://example.com", fill: .site)], fields: [], files: []) }
+    func describe(_ item: ItemName) -> DescribedItem { DescribedItem(category: "Login", websites: addresses == nil ? [Website(url: "https://example.com", fill: .site)] : [], addresses: addresses ?? [], fields: [], files: []) }
     func resolve(_ secrets: [(item: ItemName, field: String)]) -> [String] { [] }
     func login(_ item: ItemName) -> LoginDetails { LoginDetails(username: usernames[item.id] ?? "") }
     func value(_ kind: SignInValue, of item: ItemName) -> String? { "\(kind.rawValue) of \(item.id)" }
@@ -159,6 +161,15 @@ private let key: JSON = "sk-test-0123456789abcdef"
         browsing.sites.endTasks(of: caller.agent)
         #expect(try browsing.finish(task, ["status": "submitted"]) == ["status": "unanswered"])
         #expect(browsing.link.starts == 0)
+    }
+
+    @Test func aKeyMayGoToAnItemThatNamesItsSiteInAField() throws {
+        let save = { SiteRequest.saveSecret(SitePage(url: $0, reason: "a key"), clicks: ["Create"], prefix: "sk-", item: ItemQuery("shop")!, field: "key") }
+        let browsing = try Browsing(.chosen("shop"))
+        browsing.source.addresses = [Website(url: "https://api.example.com", fill: .host)]
+        #expect(try browsing.start(save("https://api.example.com/keys")).status == ["status": "in_progress"])
+        #expect(try browsing.start(save("https://example.com/keys")).status["status"] == "failed")
+        #expect(browsing.asked.count == 1)
     }
 
     @Test func aPasswordIsReadThreeTimesAtMost() throws {
