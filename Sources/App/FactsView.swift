@@ -2,17 +2,19 @@ import AppKit
 
 /// One line of an approval window: what it is about on the left, the answer on the right.
 struct Fact {
-    enum Weight { case strong, normal, quiet }
+    enum Weight { case strong, normal, quiet, warning }
     let label: String
     let content: NSView
 
-    init(_ label: String, _ text: String, _ weight: Weight = .normal) {
+    init(_ label: String, _ text: String, _ weight: Weight = .normal) { self.init(label, Self.text(text, weight)) }
+
+    static func text(_ text: String, _ weight: Weight) -> NSView {
         let field = NSTextField(wrappingLabelWithString: text)
         field.isSelectable = false
         field.preferredMaxLayoutWidth = FactsView.contentWidth
-        field.font = .systemFont(ofSize: 13, weight: weight == .strong ? .semibold : .regular)
-        field.textColor = weight == .quiet ? .secondaryLabelColor : .labelColor
-        self.init(label, field)
+        field.font = .systemFont(ofSize: 13, weight: weight == .strong || weight == .warning ? .semibold : .regular)
+        field.textColor = weight == .quiet ? .secondaryLabelColor : weight == .warning ? .systemRed : .labelColor
+        return field
     }
 
     init(_ label: String, _ content: NSView) { (self.label, self.content) = (label, content) }

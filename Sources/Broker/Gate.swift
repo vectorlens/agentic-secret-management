@@ -1,6 +1,9 @@
 import Foundation
 
-public enum Action: String, Codable { case search, show, access, read, run }
+public enum Action: String, Codable {
+    case search, show, access, read, run
+    case login, createAccount, saveSecret, enableTwoFactor, saveRecoveryCodes
+}
 
 public struct Question {
     public var caller: Caller
@@ -25,6 +28,8 @@ public enum Answer: Equatable { case allowed(Breadth, Period), denied, none }
 public protocol Approver {
     /// Blocks until the person answers, `cancelled` turns true or time runs out.
     func ask(_ question: Question, until deadline: Date, cancelled: @escaping () -> Bool) -> Answer
+    /// The same for something done on a website.
+    func choose(_ question: SiteQuestion, until deadline: Date, cancelled: @escaping () -> Bool) -> SiteAnswer
 }
 
 struct Refusal: Error {
@@ -73,6 +78,16 @@ public final class Gate {
         case .none:
             throw cancelled() ? Refusal(reason: .callerLeft) : unanswered
         }
+    }
+
+    /// Consent to one thing on one website. It is never remembered.
+    func choose(_ question: SiteQuestion, cancelled: @escaping () -> Bool) -> SiteAnswer {
+        let deadline = Date() + answerTime
+        while window.wait(timeout: .now() + 0.3) == .timedOut {
+            if cancelled() || Date() > deadline { return .none }
+        }
+        defer { window.signal() }
+        return approver.choose(question, until: deadline, cancelled: cancelled)
     }
 
     /// How many sessions hold a consent that still counts.

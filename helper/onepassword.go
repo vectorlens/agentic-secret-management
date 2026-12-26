@@ -14,6 +14,8 @@ import (
 type onePassword struct {
 	account string
 	mutex   sync.Mutex
+	// Changes read an item and put it back whole, so two at once could undo each other.
+	writing sync.Mutex
 	client  *onepassword.Client
 }
 
@@ -57,7 +59,7 @@ func (o *onePassword) vaults(ctx context.Context) ([]vault, error) {
 		return c.Vaults().List(ctx, onepassword.VaultListParams{DecryptDetails: &decrypt})
 	})
 	return each(found, func(v onepassword.VaultOverview) vault {
-		return vault{ID: v.ID, Name: v.Title, Version: v.ContentVersion}
+		return vault{ID: v.ID, Name: v.Title, Version: v.ContentVersion, Personal: v.VaultType == onepassword.VaultTypePersonal}
 	}), err
 }
 

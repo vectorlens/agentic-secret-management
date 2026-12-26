@@ -8,6 +8,39 @@ public enum Request: Codable {
     case access([ItemQuery], reason: String?)
     case read(Reference)
     case run(program: String, [Variable])
+    case site(SiteRequest)
+}
+
+/// What the browser extension does for an agent. Each is a task of its own that the person approves once.
+public enum SiteRequest: Codable {
+    case login(SitePage, account: String?)
+    case createAccount(SitePage, title: String, SignupProfile)
+    case saveSecret(SitePage, clicks: [String], prefix: String?, item: ItemQuery, field: String)
+    case enableTwoFactor(SitePage, account: String?, clicks: [String], finishClicks: [String])
+    case saveRecoveryCodes(SitePage, account: String?, clicks: [String])
+    /// The agent has seen that the account works.
+    case confirmAccount(task: String)
+    case wait(task: String)
+}
+
+public struct SitePage: Codable {
+    public var url: String
+    /// The agent's own words, shown to the person as such.
+    public var reason: String
+    public init(url: String, reason: String) { (self.url, self.reason) = (url, reason) }
+}
+
+public struct SignupProfile: Codable {
+    public var username: String
+    public var email: String?
+    public var firstName: String?
+    public var lastName: String?
+    public var company: String?
+    public var phone: String?
+    public init(username: String, email: String?, firstName: String?, lastName: String?, company: String?, phone: String?) {
+        (self.username, self.email, self.firstName) = (username, email, firstName)
+        (self.lastName, self.company, self.phone) = (lastName, company, phone)
+    }
 }
 
 public enum Reply: Codable {
@@ -16,6 +49,8 @@ public enum Reply: Codable {
     case outline(Outline)
     case granted(String, [Outline])
     case values([String])
+    /// Where a task stands. The object has a `status` and never a secret.
+    case task(id: String, JSON)
     case refused(String)
 }
 

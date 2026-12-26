@@ -13,6 +13,9 @@ public struct Folder {
 
     public static let standard = Folder(NSHomeDirectory() + "/Library/Application Support/" + Product.name)
     public var socket: String { path + "/socket" }
+    public var browserSocket: String { path + "/browser.sock" }
+    /// Where Chrome loads the extension from. A copy, because Chrome may write into it and that would break the app's signature.
+    public var browserExtension: String { path + "/Extension" }
     public var journal: String { path + "/journal" }
     public var settings: String { path + "/settings.json" }
 }

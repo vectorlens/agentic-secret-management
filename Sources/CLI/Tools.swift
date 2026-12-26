@@ -9,6 +9,8 @@ enum Tools {
         \(command) run --secret NAME=op://vault/item/field -- <command>
         The secret is in the variable NAME for that command and hidden in its output. The person approves on this Mac. \
         If they refuse, talk to them instead of trying another way.
+        To sign in to a website, create an account or turn on two-factor codes, use the website tools: they fill forms in a window \
+        of the person's Chrome that you cannot see, and your own tabs in that profile are signed in afterwards.
         """
 
     static let list: JSON = [
@@ -47,6 +49,114 @@ enum Tools {
             ],
             "annotations": ["readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false],
         ],
+        site(
+            "login", "Sign in to a website",
+            """
+            Sign the person's Chrome in to a website with a login from 1Password. They approve on this Mac and the form is filled in a separate \
+            window you cannot see. You get a status, never the password.
+            """, ["account": account]),
+        site(
+            "create_account", "Create an account on a website",
+            """
+            Register a new account. A password is generated and saved in 1Password, the form is filled in a separate window, and the person \
+            accepts the terms and submits it. Use it only when the person asked for the account, with details they gave you.
+            """,
+            [
+                "title": one("Name of the new 1Password item, e.g. the service's name", 100),
+                "username": one("Email or username the account will sign in with", 200),
+                "email": one("Only when the username is not the email", 200),
+                "first_name": one(nil, 200), "last_name": one(nil, 200), "company": one(nil, 200), "phone": one(nil, 200),
+            ], required: ["title", "username"]),
+        site(
+            "save_secret", "Create a key on a website and save it",
+            """
+            Generate an API key or token on a website and save it in 1Password without seeing it, instead of pressing the button that reveals it \
+            yourself. Opens the url in its own window, presses the buttons you name and saves the new value. It cannot type, so the person completes \
+            what is missing. The 1Password item must exist and have the site's address.
+            """,
+            [
+                "clicks": several("Exact visible texts of the buttons to press, in order, e.g. [\"Create token\", \"Confirm\"]", 1, 5),
+                "prefix": one("How the key starts, if the documentation says so, e.g. ghp_", 20),
+                "item": item,
+                "field": one("Field to save it in; created when missing, overwritten when present", 100),
+            ], required: ["clicks", "item", "field"]),
+        site(
+            "enable_two_factor", "Turn on two-factor codes",
+            """
+            Turn on sign-in with authenticator codes for an account whose login is in 1Password, instead of opening the QR code or the recovery codes \
+            in your own tab. Presses the buttons you name in its own window, saves the secret in 1Password, confirms it with the first code and saves \
+            the recovery codes. First sign in and check in your own tab that this very account is active. Use it only when the person asked for it.
+            """,
+            [
+                "account": account,
+                "clicks": several(
+                    "Exact visible texts of the buttons that lead to the QR code, on to the code field and to the recovery codes, in order. Never one that downloads the codes.", 0, 5),
+                "finish_clicks": several("Buttons to press once the recovery codes are saved, e.g. [\"I have saved my codes\"]", 0, 3),
+            ], required: ["clicks"]),
+        site(
+            "save_recovery_codes", "Save recovery codes",
+            """
+            Save the recovery codes of an account that already has two-factor sign-in, without seeing them. Opens the page that shows them in its own \
+            window, so do not open it in your tab. Sign in first.
+            """,
+            ["account": account, "clicks": several("Buttons to press before the codes show up. Generating new codes voids the old ones.", 0, 5)]),
+        [
+            "name": "confirm_account", "title": "Mark a new account as working",
+            "description": "Mark the login of a create_account or login task as working in 1Password. Only after you saw in your own tab that the account is signed in.",
+            "inputSchema": ["type": "object", "properties": ["task_id": ["type": "string"]], "required": ["task_id"], "additionalProperties": false],
+            "annotations": ["readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false],
+        ],
+        [
+            "name": "wait", "title": "Wait for a website task",
+            "description": "Wait for a website task that is awaiting approval or in progress.",
+            "inputSchema": ["type": "object", "properties": ["task_id": ["type": "string"]], "required": ["task_id"], "additionalProperties": false],
+            "annotations": ["readOnlyHint": true, "openWorldHint": false],
+        ],
+    ]
+
+    private static func site(_ name: String, _ title: String, _ description: String, _ more: [String: JSON], required: [JSON] = []) -> JSON {
+        var properties = more
+        properties["url"] = ["type": "string", "description": "https address of the page with the form or the buttons"]
+        properties["reason"] = one("What it is needed for, in one short sentence in the person's language. They see it in the window.", 200)
+        return [
+            "name": .string(name), "title": .string(title), "description": .string(description),
+            "inputSchema": ["type": "object", "properties": .object(properties), "required": .array(["url", "reason"] + required), "additionalProperties": false],
+            "annotations": ["readOnlyHint": false, "destructiveHint": .bool(name != "login"), "idempotentHint": false, "openWorldHint": true],
+        ]
+    }
+
+    private static let account = one("Username or 1Password title of the account to use. Give it whenever you know which one is meant.", 200)
+
+    private static func one(_ description: String?, _ limit: Int) -> JSON {
+        var schema: [String: JSON] = ["type": "string", "maxLength": .int(limit)]
+        schema["description"] = description.map(JSON.string)
+        return .object(schema)
+    }
+
+    private static func several(_ description: String, _ least: Int, _ most: Int) -> JSON {
+        ["type": "array", "items": ["type": "string", "maxLength": 60], "minItems": .int(least), "maxItems": .int(most), "description": .string(description)]
+    }
+
+    /// What each status of a website task means for the agent.
+    private static let nextStep = [
+        "awaiting_approval": "The person has not answered the approval window yet. Call wait with this task_id.",
+        "in_progress": "The window is still open and may need the person, for example for a code from an email or a CAPTCHA. Tell them, then call wait with this task_id.",
+        "submitted": "The form was sent and the site moved on to this page. That does not prove anyone is signed in: reload your own tab and check. For a new account, call confirm_account once you saw that it works.",
+        "account_confirmed": "The login is no longer marked as unconfirmed in 1Password.",
+        "rejected": "The site refused the saved login. Tell the person; do not retry.",
+        "cancelled": "The person closed the window. Do not retry unless they ask.",
+        "denied": "The person said no. Do not retry unless they ask.",
+        "unanswered": "Nobody answered the approval window. Ask the person before trying again.",
+        "timed_out": "Nobody finished the form in time. Ask the person whether to try again.",
+        "site_mismatch": "The form is on an address the login is not saved for. For a new account, pass the address of the form itself. For an existing login, ask the person to check the address and add it to the item in 1Password.",
+        "no_login_saved": "No login is saved for exactly this address, or for the named account. Do not try another account. If the form is on another address of the same site, pass that one. Otherwise tell the person; they can add the address to the item in 1Password.",
+        "already_registered": "This account is already in 1Password. Use login.",
+        "failed": "Tell the person what failed.",
+        "saved": "The key is in 1Password under this reference. Use it with run; ask for access to the item first.",
+        "two_factor_on": "1Password has the code and the site accepted it. Check in your own tab that two-factor sign-in shows as on. If recovery_codes is not_found, use save_recovery_codes with the page that shows them.",
+        "two_factor_unfinished": "1Password has a new code marked as unconfirmed, but the site was not seen to turn it on. Do not try again. If the window is still open, the person can finish there. Then check in your own tab and tell them.",
+        "recovery_codes_saved": "The recovery codes are in the 1Password item, in a concealed field.",
+        "not_saved": "A key or recovery codes may have been generated without being saved. Do not try again. Tell the person to look at the window that was left open.",
     ]
 
     private static let item: JSON = ["type": "string", "description": "op://vault/item, a title or an ID"]
@@ -80,7 +190,44 @@ enum Tools {
             guard case .granted(let what, let outlines) = try call.send(.access(items, reason: arguments["reason"]?.string)) else { throw Failure.unexpected }
             return "Allowed. \(what)\n\n" + outlines.map(text).joined(separator: "\n") + "\nUse a field in a command:\n\(command) run --secret NAME=<reference> -- <command>\n"
 
+        case "confirm_account", "wait":
+            guard let task = arguments["task_id"]?.string else { throw Failure(message: "task_id is missing") }
+            return try browse(name == "wait" ? .wait(task: task) : .confirmAccount(task: task), call)
+
+        default:
+            guard let request = try siteRequest(name, arguments) else { return nil }
+            return try browse(request, call)
+        }
+    }
+
+    private static func siteRequest(_ name: String, _ arguments: JSON) throws -> SiteRequest? {
+        func needed(_ key: String) throws -> String {
+            guard let value = arguments[key]?.string, !value.isEmpty else { throw Failure(message: "\(key) is missing") }
+            return value
+        }
+        func list(_ key: String) -> [String] { arguments[key]?.array?.compactMap(\.string) ?? [] }
+        func page() throws -> SitePage { SitePage(url: try needed("url"), reason: arguments["reason"]?.string ?? "") }
+        let account = arguments["account"]?.string
+        switch name {
+        case "login": return .login(try page(), account: account)
+        case "create_account":
+            let profile = SignupProfile(
+                username: try needed("username"), email: arguments["email"]?.string, firstName: arguments["first_name"]?.string,
+                lastName: arguments["last_name"]?.string, company: arguments["company"]?.string, phone: arguments["phone"]?.string)
+            return .createAccount(try page(), title: try needed("title"), profile)
+        case "save_secret":
+            guard let item = ItemQuery(try needed("item")) else { throw Failure(message: "item needs op://vault/item, a title or an ID") }
+            return .saveSecret(try page(), clicks: list("clicks"), prefix: arguments["prefix"]?.string, item: item, field: try needed("field"))
+        case "enable_two_factor": return .enableTwoFactor(try page(), account: account, clicks: list("clicks"), finishClicks: list("finish_clicks"))
+        case "save_recovery_codes": return .saveRecoveryCodes(try page(), account: account, clicks: list("clicks"))
         default: return nil
         }
+    }
+
+    private static func browse(_ request: SiteRequest, _ call: Call) throws -> String {
+        guard case .task(let id, .object(var status)) = try call.send(.site(request)) else { throw Failure.unexpected }
+        status["task_id"] = .string(id)
+        status["next_step"] = (status["status"]?.string).flatMap { nextStep[$0] }.map(JSON.string)
+        return json(status)
     }
 }

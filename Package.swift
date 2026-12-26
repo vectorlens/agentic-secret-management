@@ -13,6 +13,8 @@ let package = Package(
         .target(name: "Broker", dependencies: ["Shared"], swiftSettings: settings),
         .executableTarget(name: "App", dependencies: ["Broker"], swiftSettings: settings),
         .executableTarget(name: "CLI", dependencies: ["Shared"], swiftSettings: settings),
+        // Between the browser and the app.
+        .executableTarget(name: "Relay", dependencies: ["Broker"], swiftSettings: settings),
         // The app without windows, for Tests/EndToEnd.
         .executableTarget(name: "TestApp", dependencies: ["Broker"], swiftSettings: settings),
         .testTarget(name: "BrokerTests", dependencies: ["Broker"], swiftSettings: settings),

@@ -14,7 +14,7 @@ final class FakeSource: SecretSource {
     let development = VaultName(id: "v1", name: "Development")
     let home = VaultName(id: "v2", name: "Home")
 
-    func vaults() -> [(vault: VaultName, version: Int)] { [(development, version), (home, 1)] }
+    func vaults() -> [ListedVault] { [ListedVault(vault: development, version: version), ListedVault(vault: home, version: 1)] }
     func items(in vault: VaultName) throws -> [ListedItem] {
         lock.lock()
         listed += 1
@@ -37,6 +37,7 @@ final class FakePerson: Approver {
         asked.append(question)
         return answers.isEmpty ? .none : answers.removeFirst()
     }
+    func choose(_ question: SiteQuestion, until deadline: Date, cancelled: @escaping () -> Bool) -> SiteAnswer { .none }
 }
 
 let vault = VaultName(id: "v1", name: "Development")
@@ -216,5 +217,52 @@ func question(_ items: ItemName..., from who: Caller = caller) -> Question { Que
     @Test func projectIsTheRepositoryAndNotASharedFolder() {
         #expect(project(ofFolder: "/Users/x/code/shop", home: "/Users/x") == "shop")
         for folder in ["/Users/x", "/Users/x/Library/App/1", "/Users/x/.cache/a", "/private/tmp/a", "/"] { #expect(project(ofFolder: folder, home: "/Users/x") == nil) }
+    }
+}
+
+@Suite struct Addresses {
+    @Test(arguments: [
+        ("https://example.com/login", "https://example.com", Website.Fill.site, true, true),
+        ("https://www.example.com/login", "example.com", .site, true, true),
+        ("https://auth.example.com", "https://example.com", .site, false, true),
+        ("https://auth.example.com", "https://example.com", .host, false, false),
+        ("https://office.gov.pl", "https://www.gov.pl", .site, false, false),
+        ("https://example.com", "https://auth.example.com", .site, false, false),
+        ("https://evilexample.com", "https://example.com", .site, false, false),
+        ("https://example.com.evil.net", "https://example.com", .site, false, false),
+        ("http://example.com", "https://example.com", .site, false, false),
+        ("https://example.com:8443", "https://example.com", .site, false, false),
+        ("https://example.com:443", "https://example.com", .site, true, true),
+        ("https://example.com", "https://example.com", .never, false, false),
+        ("https://anything.com", "https://com", .site, false, false),
+        ("http://localhost:3000", "http://localhost:3000", .site, true, true),
+        ("https://xn--bcher-kva.example", "https://bücher.example", .site, true, true),
+    ])
+    func whereAPasswordMayGo(_ page: String, _ saved: String, _ fill: Website.Fill, _ shows: Bool, _ receives: Bool) throws {
+        let page = try #require(Address(page))
+        #expect(page.mayShowForm(of: [Website(url: saved, fill: fill)]) == shows)
+        #expect(page.mayReceiveForm(of: [Website(url: saved, fill: fill)]) == receives)
+    }
+
+    @Test(arguments: ["https://example.com@evil.net", "https://evil.net\\@example.com", "https://example.com/a b", "javascript:alert(1)", "https://", "file:///etc", "https://exa\u{0}mple.com"])
+    func ambiguousAddressesAreRefused(_ text: String) { #expect(Address(text) == nil) }
+
+    @Test func theWindowShowsThePathButNoValues() {
+        #expect(Address("https://example.com/settings/delete?id=7")?.shown == "example.com/settings/delete?…")
+    }
+}
+
+@Suite struct TwoFactorSecrets {
+    @Test func theSameSecretCountsOnce() {
+        let found = setupAddresses(["otpauth://totp/x?secret=JBSWY3DPEHPK3PXP", "jbsw y3dp ehpk 3pxp", "hello", "https://example.com/?secret=JBSWY3DPEHPK3PXP"], host: "example.com")
+        #expect(found == ["otpauth://totp/x?secret=JBSWY3DPEHPK3PXP"])
+        #expect(setupAddresses(["JBSW-Y3DP-EHPK-3PXP"], host: "example.com") == ["otpauth://totp/example.com?secret=JBSWY3DPEHPK3PXP"])
+        #expect(setupAddresses(["otpauth://hotp/x?secret=JBSWY3DPEHPK3PXP"], host: "example.com").isEmpty)
+    }
+
+    @Test func namesTheAccountTheCodeIsFor() {
+        #expect(account(inSetupAddress: "otpauth://totp/Shop%3Ame%40example.com?secret=A") == "me@example.com")
+        #expect(account(inSetupAddress: "otpauth://totp/Shop:me?secret=A") == "me")
+        #expect(account(inSetupAddress: "otpauth://totp/Shop?secret=A") == nil)
     }
 }

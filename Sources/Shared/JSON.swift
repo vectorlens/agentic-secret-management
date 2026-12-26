@@ -1,8 +1,8 @@
 /// Any JSON value, for messages whose shape the protocol leaves open.
-enum JSON: Codable, Hashable {
+public enum JSON: Codable, Hashable {
     case null, bool(Bool), int(Int), number(Double), string(String), array([JSON]), object([String: JSON])
 
-    init(from decoder: Decoder) throws {
+    public init(from decoder: Decoder) throws {
         let value = try decoder.singleValueContainer()
         if value.decodeNil() { self = .null }
         else if let one = try? value.decode(Bool.self) { self = .bool(one) }
@@ -13,7 +13,7 @@ enum JSON: Codable, Hashable {
         else { self = .object(try value.decode([String: JSON].self)) }
     }
 
-    func encode(to encoder: Encoder) throws {
+    public func encode(to encoder: Encoder) throws {
         var value = encoder.singleValueContainer()
         switch self {
         case .null: try value.encodeNil()
@@ -26,15 +26,17 @@ enum JSON: Codable, Hashable {
         }
     }
 
-    subscript(key: String) -> JSON? { if case .object(let fields) = self { fields[key] } else { nil } }
-    var string: String? { if case .string(let one) = self { one } else { nil } }
-    var array: [JSON]? { if case .array(let one) = self { one } else { nil } }
+    public subscript(key: String) -> JSON? { if case .object(let fields) = self { fields[key] } else { nil } }
+    public var string: String? { if case .string(let one) = self { one } else { nil } }
+    public var int: Int? { if case .int(let one) = self { one } else { nil } }
+    public var bool: Bool? { if case .bool(let one) = self { one } else { nil } }
+    public var array: [JSON]? { if case .array(let one) = self { one } else { nil } }
 }
 
 extension JSON: ExpressibleByStringLiteral, ExpressibleByBooleanLiteral, ExpressibleByIntegerLiteral, ExpressibleByArrayLiteral, ExpressibleByDictionaryLiteral {
-    init(stringLiteral value: String) { self = .string(value) }
-    init(booleanLiteral value: Bool) { self = .bool(value) }
-    init(integerLiteral value: Int) { self = .int(value) }
-    init(arrayLiteral elements: JSON...) { self = .array(elements) }
-    init(dictionaryLiteral elements: (String, JSON)...) { self = .object(Dictionary(elements) { $1 }) }
+    public init(stringLiteral value: String) { self = .string(value) }
+    public init(booleanLiteral value: Bool) { self = .bool(value) }
+    public init(integerLiteral value: Int) { self = .int(value) }
+    public init(arrayLiteral elements: JSON...) { self = .array(elements) }
+    public init(dictionaryLiteral elements: (String, JSON)...) { self = .object(Dictionary(elements) { $1 }) }
 }
