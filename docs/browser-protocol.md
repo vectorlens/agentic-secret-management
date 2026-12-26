@@ -118,21 +118,21 @@ The app decides; the extension only reports addresses. Checked for every secret 
 
 - `https` only, plain `http` only on localhost.
 - Same port and exactly the same host as the saved address, with or without `www.`.
-- The form must send to that same host.
+- The form must send to that same host, or to its subdomain when the item's autofill setting allows it.
 - A one-time code is given only after the password in the same task.
 - Per task: 20 usernames, 3 passwords, 3 codes, and a new two-factor code once.
 
-## Using 1Password through its command-line tool
+## Reading and writing 1Password
 
-| Need | `op` |
-|---|---|
-| Noticing a changed vault without listing its items | yes, `content_version` in `op vault list` |
-| Current one-time code | yes, `op item get --otp` |
-| New item without the secret in process arguments | yes, JSON on standard input |
-| Autofill behavior of an address ("only this host", "never") | no, it can be neither read nor set |
-| Changing a secret in an existing item | risky: JSON is the only way that keeps it out of the arguments, and it erases a passkey in that item |
+The app uses the official 1Password SDK. There is none for Swift, so the SDK for Go runs in a small helper inside the app bundle. Only the app may start it, and it holds no rules of its own: it reads and writes what the app approved.
 
-What follows from it:
+The command-line tool `op` does not cover this:
 
-- Addresses are always matched by exact host, which is stricter than 1Password's default. An address marked "never fill" cannot be recognised.
-- Adding a key, a two-factor secret or recovery codes to an existing item stays off until a test shows that an item with a passkey can be recognised and refused. If it cannot, those writes go through a helper built on an official 1Password SDK.
+| Need | SDK | `op` |
+|---|---|---|
+| Autofill behavior of an address ("only this host", "never") | read and set | neither |
+| Changing a secret in an existing item | yes | only through JSON, which erases a passkey in that item |
+| Noticing a changed vault without listing its items | yes | yes |
+
+- An address marked "never" is never filled, and "only this host" is respected. Without such a mark, a form may also send to a subdomain of the saved host.
+- The SDK does not support passkeys either. An item with a field the SDK reports as unsupported is never written to. Whether a passkey is always reported that way has to be tested on a throwaway item before writes to existing items are turned on.

@@ -6,6 +6,6 @@
 - The interface is in English; other languages are translations.
 - No secret value in logs, errors, the journal, process arguments or anything an agent can read.
 - No names, vaults, domains or data of real users in code, tests, examples or commit messages.
-- 1Password is the first source of secrets, behind an interface. Types from its tools stay inside that module.
+- 1Password is the first source of secrets, behind an interface, through its official SDK. Types from it stay inside that module.
 - Tests use hand-written fakes, not mocks.
 - `main` stays releasable. Work in a separate worktree; merge pull requests with rebase only.
