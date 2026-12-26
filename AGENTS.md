@@ -13,3 +13,5 @@
 - `design/icon.svg` is a full square on purpose: with rounded corners or a margin, macOS 26 and later add a gloss that blurs the key. `Resources/AppIcon.icns` is made from it.
 - The MCP server (`Sources/CLI/MCP.swift`) is written by hand: the official Swift SDK needs macOS 15 and brings a web server, cryptography and a YAML parser into a program that handles secrets. It speaks the current protocol version and the ones that open with `initialize`.
 - After a change to the MCP tools or their descriptions, try them in real Claude Code and Codex conversations against `TestApp`, including a refusal.
+- A changed extension needs a higher `version` in its manifest: the app copies it to where Chrome loads it, and reloads it, only when the version differs.
+- The setup window looks at what is really there (an answer from 1Password, Claude Code's settings, a connected extension) and never remembers a click.
