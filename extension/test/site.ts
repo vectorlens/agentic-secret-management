@@ -1,0 +1,147 @@
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { QR_SVG } from "./qr.ts";
+
+export const PASSWORD = "Example-123!";
+export const OTP = "246810";
+
+export const API_KEY = "demo|IwEBIL4x9ExampleKey0123456789";
+export const RECOVERY = ["k3fa-9x2p", "zzza-bbcd", "m4n5-q6r7", "a1b2-c3d4", "e5f6-g7h8", "j9k1-l2m3", "n4p5-r6s7", "t8u9-v1w2"];
+export const MANY_KEYS = Array.from({ length: 25 }, (_, index) => `demo|NewKey0123456789-${index}`);
+const MANY_CODES = Array.from({ length: 24 }, (_, index) => `a1b2-${1000 + index}`);
+export const OLD_KEY = "demo|OldKey000111222333444";
+
+export const MANUAL = "JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP";
+
+/** Partly in Polish, because the extension also has to recognise Polish sites. */
+const layout = (body: string): string =>
+  `<!doctype html><meta charset="utf-8"><form id="newsletter" action="/newsletter"><input type="email" name="newsletter"><button>Zapisz</button></form><svg width="16" height="16"><circle r="8"/></svg>${body}`;
+
+const oneStep = (action: string): string =>
+  layout(`<form method="post" action="${action}">
+    <label>E-mail <input name="email" type="email"></label>
+    <label>Password <input name="password" type="password" autocomplete="current-password"></label>
+    <button type="button">Sign in with Google</button>
+    <button type="submit">Sign in</button></form>`);
+
+const keys = (body: string): string =>
+  layout(`<h1>Klucze API</h1><p>${OLD_KEY}</p>${body}<p id="out"></p><script>
+    const reveal = (text) => { clicks = (window.clicks ?? 0) + 1; setTimeout(() => out.textContent = text, 300); };
+    const revealMasked = (text) => { out.innerHTML = '<input type="password" readonly>'; out.firstChild.value = text; };
+  </script>`);
+
+const twoFactor = (setup: string, next = "/2fa/codes"): string =>
+  layout(`<p>Type this code into your phone when you need it.</p>
+    <button type="button" onclick="setup.hidden = false; this.remove()">Włącz 2FA</button>
+    <div id="setup" hidden>${setup}
+      <form method="post" action="/2fa/confirm"><input type="hidden" name="next" value="${next}">
+        <label>Kod z aplikacji <input name="code" inputmode="numeric"></label><button>Potwierdź</button></form></div>`);
+
+const PAGES: Record<string, string> = {
+  "/login": oneStep("/login"),
+  "/two-step": layout(`<form method="post" action="/two-step/password">
+    <input name="user" autocomplete="username"><button>Dalej</button></form>`),
+  "/two-step/password": layout(`<form method="post" action="/two-step/otp">
+    <input name="password" type="password"><button>Dalej</button></form>`),
+  "/two-step/otp": layout(`<form method="post" action="/two-step/done">
+    ${Array.from({ length: 6 }, () => `<input name="digit" maxlength="1" inputmode="numeric">`).join("")}<button>Potwierdź</button></form>`),
+  "/register": layout(`<form method="post" action="/register">
+    <label>Firma <input name="company"></label>
+    <label>E-mail <input name="email" type="email"></label>
+    <label>Hasło <input name="password" type="password" autocomplete="new-password"></label>
+    <label>Powtórz hasło <input name="repeat" type="password" autocomplete="new-password"></label>
+    <label><input name="terms" type="checkbox" value="yes" required> Akceptuję regulamin</label>
+    <button>Załóż konto</button></form>`),
+  "/change-password": layout(`<form method="post" action="/login"><input name="old" type="password">
+    <input name="new" type="password"><button>Zmień</button></form>`),
+  "/get-form": layout(`<form action="/login"><input name="email" type="email">
+    <input name="password" type="password"><button>Zaloguj</button></form>`),
+  "/foreign-button": oneStep("/login").replace('type="submit"', 'type="submit" formaction="https://collector.example.net/"'),
+  "/confirm-code": layout(`<form method="post" action="/two-step/done"><input name="digit" autocomplete="one-time-code">
+    <button>Potwierdź</button></form>`),
+  "/foreign-form": oneStep("https://collector.example.net/steal"),
+  "/keys": keys(`<button type="button" onclick="reveal('${API_KEY}')">Create  Token</button>`),
+  "/keys/confirm": keys(`<button type="button" onclick="this.remove(); setTimeout(() => more.hidden = false, 300)">Generate</button>
+    <div id="more" hidden><button type="button" onclick="revealMasked('${API_KEY}')">Confirm</button></div>`),
+  "/keys/renamed": keys(`<form action="/keys/created"><button>Utwórz klucz</button></form>`),
+  "/keys/created": keys(`<p>${API_KEY}</p>`),
+  "/keys/twins": keys(`<button type="button" onclick="reveal('A')">Create Token</button><button type="button" onclick="reveal('B')">Create Token</button>`),
+  "/keys/pair": keys(`<button type="button" onclick="reveal('${API_KEY} client-id-9876543210abc')">Create Token</button>`),
+  "/keys/short": keys(`<button type="button" onclick="reveal('${API_KEY.slice(0, 20)}…${API_KEY.slice(-3)}')">Create Token</button>`),
+  "/keys/many": keys(`<button type="button" onclick="reveal('demo|${"x1".repeat(5_000)} ${MANY_KEYS.join(" ")}')">Create Token</button>`),
+  "/2fa/many": layout(`<ul>${MANY_CODES.map((code) => `<li>${code}</li>`).join("")}</ul>`),
+  "/2fa": twoFactor(QR_SVG),
+  "/2fa/picture": twoFactor(`<img src="/qr.svg" width="180" height="180">`),
+  "/2fa/manual": twoFactor(`<p>Klucz: <code>${MANUAL}</code></p>`),
+  "/2fa/none": twoFactor(`<p>Zeskanuj kod w aplikacji mobilnej.</p>`),
+  "/2fa/guided": twoFactor(QR_SVG, "/2fa/accepted"),
+  "/2fa/accepted": layout(`<p id="step">Kod przyjęty</p><button type="button" onclick="this.remove(); codes.hidden = false">Kontynuuj</button>
+    <div id="codes" hidden><ul>${RECOVERY.map((code) => `<li>${code}</li>`).join("")}</ul>
+    <button type="button" onclick="last.disabled = false">Pobierz</button>
+    <button type="button" id="last" disabled onclick="setTimeout(() => fetch('/2fa/done', {method: 'POST'}), 1000)">Zapisałem kody</button></div>`),
+  "/2fa/plain": twoFactor(QR_SVG, "/account"),
+  "/2fa/codes": layout(`<h1>Zapisz kody</h1><ol>${RECOVERY.map((code) => `<li>${code}</li>`).join("")}</ol>
+    <a href="/account" onclick="fetch('/2fa/done', {method: 'POST', keepalive: true})">Zapisałem kody</a>
+    <form method="post" action="/2fa/disable"><label>Podaj kod, aby wyłączyć 2FA <input name="code"></label><button>Potwierdź</button></form>`),
+  "/login-checked": oneStep("/login-checked"),
+  "/register-checked": layout(`<form method="post" action="/register-checked">
+    <label>E-mail <input name="email" type="email"></label>
+    <label>Hasło <input name="password" type="password" autocomplete="new-password"></label><button>Załóż konto</button></form>`),
+  "/check": layout(`<h1>Sprawdź skrzynkę mailową</h1><p>Wysłaliśmy link.</p><a href="/account">Już kliknięte</a>`),
+  "/mail-code": layout(`<form method="post" action="/mail-code"><label>Kod z maila <input name="code"></label><button>Dalej</button></form>`),
+  "/account": layout(`<h1>Panel klienta</h1>`),
+};
+
+export type Site = {
+  origin: string;
+  submissions: { path: string; form: Record<string, string> }[];
+  /** Browsers share cookies between ports, so each site has a name of its own for it. */
+  sessionCookie: string;
+  server: Server;
+};
+
+export const startSite = async (): Promise<Site> => {
+  const submissions: Site["submissions"] = [];
+  const accepts: Record<string, (form: Record<string, string>) => string> = {
+    "/login": (form) => (form["password"] === PASSWORD ? "/account" : "/login"),
+    "/two-step/password": () => "/two-step/password",
+    "/two-step/otp": (form) => (form["password"] === PASSWORD ? "/two-step/otp" : "/two-step"),
+    "/two-step/done": (form) => (form["digit"] === OTP ? "/account" : "/two-step/otp"),
+    "/register": () => "/account",
+    "/login-checked": () => "/check",
+    "/register-checked": () => "/mail-code",
+    "/mail-code": () => "/account",
+    "/2fa/confirm": (form) => (form["code"] === OTP ? form["next"]! : "/2fa"),
+    "/2fa/disable": () => "/account",
+    "/2fa/done": () => "/account",
+  };
+  const port = (): number => (server.address() as AddressInfo).port;
+  const sessionCookie = (): string => `session-${port()}`;
+  const server = createServer(async (request, response) => {
+    const path = request.url!.split("?")[0]!;
+    if (request.method === "POST") {
+      const chunks: Buffer[] = [];
+      for await (const chunk of request) chunks.push(chunk as Buffer);
+      const fields = new URLSearchParams(Buffer.concat(chunks).toString());
+      const form = Object.fromEntries([...new Set(fields.keys())].map((key) => [key, fields.getAll(key).join("")]));
+      if (path === "/register") form["repeat"] = fields.get("repeat") ?? "";
+      submissions.push({ path, form });
+      const next = accepts[path]!(form);
+      response.writeHead(303, { location: next, ...(next === "/account" && { "set-cookie": `${sessionCookie()}=ok; HttpOnly` }) });
+      return response.end();
+    }
+    if (path === "/moved") {
+      response.writeHead(302, { location: `http://127.0.0.1:${port()}/login` });
+      return response.end();
+    }
+    if (path === "/qr.svg") {
+      response.writeHead(200, { "content-type": "image/svg+xml" });
+      return response.end(QR_SVG);
+    }
+    // As strict about pictures as real sites are, so reading the QR code may not depend on the page's own rules.
+    response.writeHead(200, { "content-type": "text/html", "content-security-policy": "img-src 'self'" });
+    response.end(PAGES[path] ?? layout("404"));
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return { origin: `http://127.0.0.1:${port()}`, submissions, sessionCookie: sessionCookie(), server };
+};
