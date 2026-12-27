@@ -21,6 +21,11 @@ public struct Caller: Codable, Equatable {
     }
 }
 
+extension Caller {
+    /// The agent runs all of its conversations in one process, which can go on for weeks. Consent belongs to a process.
+    public var sharesItsProcess: Bool { agent == "Antigravity" }
+}
+
 /// An agent program, recognised by who signed it.
 public struct Agent {
     public var name: String
@@ -32,12 +37,14 @@ public struct Agent {
 
     public init(name: String, recognises: @escaping (pid_t) -> Bool) { (self.name, self.recognises) = (name, recognises) }
 
-    /// `team` is the developer team in the program's Apple signature.
-    public init(name: String, team: String) {
-        self.init(name: name) { isSigned($0, "anchor apple generic and certificate leaf[subject.OU] = \"\(team)\"") }
+    /// `team` is the developer team in the program's Apple signature. Give the program's `identifier` too when the team signs other apps.
+    public init(name: String, team: String, identifier: String? = nil) {
+        let program = identifier.map { " and identifier \"\($0)\"" } ?? ""
+        self.init(name: name) { isSigned($0, "anchor apple generic and certificate leaf[subject.OU] = \"\(team)\"" + program) }
     }
 
-    public static let known = [claude, Agent(name: "Codex", team: "2DC432GLL2")]
+    /// Google signs Chrome as well. Antigravity's agent is a program apart from its windows.
+    public static let known = [claude, Agent(name: "Codex", team: "2DC432GLL2"), Agent(name: "Antigravity", team: "EQHXZ8M8AV", identifier: "language_server")]
 }
 
 /// Finds the agent above a process.
@@ -51,8 +58,9 @@ public struct Recogniser {
         var pid = start
         while pid > 1, let info = information(pid) {
             if let agent = agents.first(where: { $0.recognises(pid) }), let process = ProcessName(pid) {
-                let folder = repository(ofFolder: workingFolder(pid) ?? "/")
-                var caller = Caller(agent: agent.name, process: process, title: "\(agent.name) (\(pid))", project: project(ofFolder: folder, home: home))
+                // An agent that serves several projects from one process has a folder of none of them.
+                let projects = [pid, start].lazy.compactMap { project(ofFolder: repository(ofFolder: workingFolder($0) ?? "/"), home: home) }
+                var caller = Caller(agent: agent.name, process: process, title: "\(agent.name) (\(pid))", project: projects.first)
                 agent.describe(&caller)
                 return (caller, agent)
             }

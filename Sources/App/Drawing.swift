@@ -17,6 +17,7 @@ func drawWindows(into folder: String) {
         ("one", Question(caller: caller, action: .run, items: [stripe], program: "pytest")),
         ("several", Question(caller: caller, action: .access, items: [stripe, registry])),
         ("most", Question(caller: caller, action: .access, items: (1...Question.mostItems).map { ItemName(id: "m\($0)", title: "Service number \($0) with a longer name", vault: VaultName(id: "v\($0)", name: "Vault \($0)")) })),
+        ("antigravity", { var other = caller; (other.agent, other.title, other.task) = ("Antigravity", "Antigravity (412)", nil); var asked = Question(caller: other, action: .run, items: [stripe], program: "pytest"); asked.review = .unavailable; return asked }()),
         ("bare", Question(caller: bare, action: .read, items: [stripe])),
         ("doubt", { var doubted = Question(caller: caller, action: .run, items: [registry], program: "sh"); doubted.review = .doubt("Fixing a button does not need the package registry token."); return doubted }()),
         ("unchecked", { var unchecked = Question(caller: caller, action: .run, items: [stripe], program: "pytest"); unchecked.review = .unavailable; return unchecked }()),
@@ -37,7 +38,7 @@ func drawWindows(into folder: String) {
     ] { draw(siteWindow(for: question).0, name) }
     for (name, setup) in Setup.Step.allCases.map({ ("setup-\($0.rawValue + 1)", Setup(sample: $0)) }) + [
         ("setup-3-opened", Setup(sample: .chrome, isOpened: true)), ("setup-2-claude", Setup(sample: .agents, connected: ["Claude"])),
-        ("setup-2-codex", Setup(sample: .agents, connected: ["Codex"])),
+        ("setup-2-codex", Setup(sample: .agents, connected: ["Codex"])), ("setup-2-antigravity", Setup(sample: .agents, connected: ["Antigravity"])),
     ] {
         let view = NSHostingView(rootView: SetupView(setup: setup, finish: {}).background(Color(nsColor: .windowBackgroundColor)))
         view.setFrameSize(view.fittingSize)

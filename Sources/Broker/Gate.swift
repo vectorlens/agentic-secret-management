@@ -19,8 +19,14 @@ public struct Question {
     public var vaults: [VaultName] { items.reduce(into: []) { if !$0.contains($1.vault) { $0.append($1.vault) } } }
     /// Asked ahead of time, so consent for a single use would be used up by nothing.
     public var periods: (Breadth) -> [Period] {
-        { breadth in Period.choices(for: breadth).filter { action != .access || $0 != .once } }
+        { breadth in
+            var choices = Period.choices(for: breadth)
+            if caller.sharesItsProcess, let session = choices.firstIndex(of: .session) { choices.insert(.hours(1), at: session) }
+            return choices.filter { action != .access || $0 != .once }
+        }
     }
+    /// Chosen in advance.
+    public var usualPeriod: Period { caller.sharesItsProcess ? .hours(1) : .session }
 
     public init(caller: Caller, action: Action, items: [ItemName], program: String? = nil) {
         (self.caller, self.action, self.items, self.program) = (caller, action, items, program)

@@ -1,6 +1,6 @@
 # Agentic Secret Management
 
-Password and secret management for the agentic era: 1Password for Claude Code and Codex, with you in control.
+Password and secret management for the agentic era: 1Password for Claude Code, Codex and Antigravity, with you in control.
 
 If you are tired of approving 1Password prompts without seeing what the agent wants, try this:
 
@@ -41,15 +41,15 @@ The [script](scripts/install.sh) downloads the app from the [latest release](htt
 The setup window has four steps:
 
 1. **1Password:** turn on Settings > Developer > Integrate with 1Password SDKs and type your account's name.
-2. **Your agents:** connect Claude Code, Codex or both, each with Touch ID. That lets the agent ask and adds the tools to all your projects, in the terminal and in the Claude or ChatGPT app. Then start a new conversation.
+2. **Your agents:** connect Claude Code, Codex and the Antigravity app, each with Touch ID. That lets the agent ask and adds the tools to all your projects, in the terminal and in the Claude or ChatGPT app. Then start a new conversation. If Antigravity is open, quit it and open it again once.
 3. **Chrome,** if agents should sign in to websites: turn on Developer mode on Chrome's page of extensions and drag the icon there. Developer mode has to stay on.
 4. **First use:** requests to paste into a conversation.
 
 Needs macOS 14 or newer and the 1Password app. The setup window opens again from the key in the menu bar.
 
-Only connected agents are answered. The app knows them by the signature of Anthropic or OpenAI on the running program, not by what they say. Everyone else is turned away. Disconnecting works at once and takes back what you had allowed.
+Only connected agents are answered. The app knows them by the signature of Anthropic, OpenAI or Google on the running program, not by what they say. Everyone else is turned away. Disconnecting works at once and takes back what you had allowed.
 
-Connected agents learn from the MCP server when and how to use it. To make it a rule of your own as well, add a line to `~/.claude/CLAUDE.md` or `~/.codex/AGENTS.md`:
+Connected agents learn from the MCP server when and how to use it. To make it a rule of your own as well, add a line to `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md` or `~/.gemini/GEMINI.md`:
 
 > Get secrets from 1Password and sign in to websites through the `agentic-secret-management` MCP tools. Ask for access to all items at once, and run the command the answer gives. If I refuse, do not retry.
 
@@ -72,7 +72,7 @@ Connected agents learn from the MCP server when and how to use it. To make it a 
 No tool returns a secret. After you agree, the agent runs its command with `agentic-secret-management run`, which puts the secret in that command's environment and hides it in the output.
 
 - An agent that runs commands in a sandbox has to run `agentic-secret-management run` outside it, or be allowed to connect to `~/Library/Application Support/Agentic Secret Management/socket`. Codex blocks this by default.
-- Consent "until the session ends" belongs to the agent's process. Apps that keep several conversations in one process share it between them.
+- Consent "until the session ends" belongs to the agent's process. Apps that keep several conversations in one process, such as Antigravity, share it between them until they quit.
 
 ## Developing
 
