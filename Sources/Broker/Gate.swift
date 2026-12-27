@@ -15,6 +15,7 @@ public struct Question {
     public var items: [ItemName]
     /// What `run` would start.
     public var program: String?
+    public var review: Review?
     public var vaults: [VaultName] { items.reduce(into: []) { if !$0.contains($1.vault) { $0.append($1.vault) } } }
     /// Asked ahead of time, so consent for a single use would be used up by nothing.
     public var periods: (Breadth) -> [Period] {
@@ -44,6 +45,7 @@ struct Refusal: Error {
 /// Applies the rules and asks the person, one question at a time.
 public final class Gate {
     private let approver: Approver
+    private let reviewer: Reviewer?
     private let answerTime: TimeInterval
     private let state = NSLock()
     /// By agent process, which the kernel names; files that describe a session could be rewritten by an agent.
@@ -57,10 +59,12 @@ public final class Gate {
     private let window = DispatchSemaphore(value: 1)
 
     /// An agent's command usually has two minutes, so the answer has to come before that.
-    public init(approver: Approver, answerTime: TimeInterval = 100) { (self.approver, self.answerTime) = (approver, answerTime) }
+    public init(approver: Approver, reviewer: Reviewer? = nil, answerTime: TimeInterval = 100) {
+        (self.approver, self.reviewer, self.answerTime) = (approver, reviewer, answerTime)
+    }
 
-    /// Returns what was agreed to, or nil when an earlier answer covers the call.
-    func check(_ question: Question, cancelled: @escaping () -> Bool) throws -> Agreement? {
+    /// Returns what was agreed to, or nil when an earlier answer covers the call. `warned` is called when the person sees a warning.
+    func check(_ question: Question, cancelled: @escaping () -> Bool, warned: () -> Void = {}) throws -> Agreement? {
         let holder = Holder(question.caller)
         if left(question.items, holder).isEmpty { return nil }
         let subject = "\(holder.process)\n" + question.items.map(\.id).sorted().joined(separator: "\n")
@@ -79,6 +83,9 @@ public final class Gate {
             throw Refusal(reason: .stopped, message: "that is \(open.items.count) items at once, and the person can be asked about \(Question.mostItems) at most. Ask for fewer, only those the task needs")
         }
         if let denied = synced({ denials[subject] }), denied.timeIntervalSinceNow > -600 { throw refused }
+        open.review = reviewer?.review(ReviewRequest(open), cancelled: cancelled)
+        if case .doubt = open.review { warned() }
+        if cancelled() { throw Refusal(reason: .callerLeft) }
         switch approver.ask(open, until: deadline, cancelled: cancelled) {
         case .allowed(let breadth, let period):
             remember(open, breadth, period)
@@ -92,12 +99,16 @@ public final class Gate {
     }
 
     /// Consent to one thing on one website. It is never remembered.
-    func choose(_ question: SiteQuestion, cancelled: @escaping () -> Bool) -> SiteAnswer {
+    func choose(_ question: SiteQuestion, cancelled: @escaping () -> Bool, warned: () -> Void = {}) -> SiteAnswer {
         let deadline = Date() + answerTime
         while window.wait(timeout: .now() + 0.3) == .timedOut {
             if cancelled() || Date() > deadline { return .none }
         }
         defer { window.signal() }
+        var question = question
+        question.review = ReviewRequest(question).flatMap { reviewer?.review($0, cancelled: cancelled) }
+        if case .doubt = question.review { warned() }
+        if cancelled() { return .none }
         return approver.choose(question, until: deadline, cancelled: cancelled)
     }
 

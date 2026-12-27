@@ -25,6 +25,9 @@ public struct Entry: Codable {
     /// What the person agreed to, when asked.
     public var consent: String?
     public var note: String?
+
+    /// Not the warning itself, which can repeat what the person wrote.
+    static let warned = "shown with a warning"
 }
 
 /// One file a day, kept for two weeks. Holds names, never values, and not what the person wrote: a message can hold a password.

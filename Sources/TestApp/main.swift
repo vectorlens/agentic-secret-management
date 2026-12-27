@@ -7,7 +7,8 @@ struct FileApprover: Approver {
     var folder: String
 
     func ask(_ question: Question, until deadline: Date, cancelled: @escaping () -> Bool) -> Answer {
-        let text = "\(question.action.rawValue)|\(question.vaults.map(\.name).joined(separator: ","))|\(question.items.map(\.title).joined(separator: ","))|\(question.program ?? "")\n"
+        let warning = if case .doubt(let why) = question.review { "|warning: \(why)" } else { "" }
+        let text = "\(question.action.rawValue)|\(question.vaults.map(\.name).joined(separator: ","))|\(question.items.map(\.title).joined(separator: ","))|\(question.program ?? "")\(warning)\n"
         let log = open(folder + "/questions", O_WRONLY | O_APPEND | O_CREAT, 0o600)
         try? Wire.write(Array(text.utf8), to: log)
         close(log)
@@ -60,7 +61,10 @@ let agent = Agent(name: "Test agent") { pid in
 /// Long enough for a busy machine. A test of the wait itself writes a shorter one.
 let patience = (try? String(contentsOfFile: folder.path + "/patience", encoding: .utf8)).flatMap(TimeInterval.init) ?? 25
 let source = OnePassword(helper: helper, account: "Test", patience: patience)
-let gate = Gate(approver: FileApprover(folder: folder.path), answerTime: 2)
+/// A file `reviewer` in the test folder takes the place of Claude Code.
+let reviewer = HaikuReviewer(
+    isOn: { FileManager.default.fileExists(atPath: folder.path + "/reviewer") }, program: { folder.path + "/reviewer" }, folder: folder.path, language: "en", patience: 25)
+let gate = Gate(approver: FileApprover(folder: folder.path), reviewer: reviewer, answerTime: 2)
 let journal = try Journal(folder: folder.journal)
 let sites = Sites(source: source, gate: gate, journal: journal, vaultMemory: .init(load: { nil }, save: { _ in }), patience: 5, connecting: 5, wakeBrowser: {})
 if CommandLine.arguments.count > 4 {

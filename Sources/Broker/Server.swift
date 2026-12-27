@@ -196,7 +196,7 @@ public final class Server {
     @discardableResult
     private func authorise(_ question: Question, _ entry: inout Entry, _ cancelled: @escaping () -> Bool) throws -> Agreement? {
         entry.touch(question.items)
-        let agreement = try gate.check(question, cancelled: cancelled)
+        let agreement = try gate.check(question, cancelled: cancelled, warned: { entry.note = Entry.warned })
         entry.consent = agreement?.text
         entry.outcome = agreement == nil ? .passed : .approved
         return agreement

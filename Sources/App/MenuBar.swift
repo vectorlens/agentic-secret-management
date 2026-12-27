@@ -57,6 +57,10 @@ final class MenuBar: NSObject, NSMenuDelegate {
         if sessions > 0 { menu.addItem(action(t("Take back all access (sessions: %d)", sessions), #selector(revoke))) }
         menu.addItem(action(t("Open the Journal"), #selector(openJournal)))
         menu.addItem(action(t("Setup…"), #selector(setup)))
+        let check = action(t("Check Requests with Claude Haiku"), #selector(toggleCheck))
+        check.state = Settings.load().checksRequests == true ? .on : .off
+        check.toolTip = t("A request that does not fit the task gets a yellow triangle. Haiku gets the request’s details and your last message, never a secret, through your Claude Code.")
+        menu.addItem(check)
         let login = action(t("Open at Login"), #selector(toggleLogin))
         login.state = OpenAtLogin.isOn ? .on : .off
         menu.addItem(login)
@@ -93,6 +97,9 @@ final class MenuBar: NSObject, NSMenuDelegate {
     @objc private func revoke() { gate.revokeAll() }
     @objc private func openJournal() { NSWorkspace.shared.open(URL(fileURLWithPath: Folder.standard.journal)) }
     @objc private func setup() { openSetup() }
+    @objc private func toggleCheck() {
+        do { try Settings.change { $0.checksRequests = $0.checksRequests != true } } catch { NSAlert(error: error).runModal() }
+    }
     @objc private func toggleLogin() {
         do { try OpenAtLogin.set(!OpenAtLogin.isOn) } catch { NSAlert(error: error).runModal() }
     }

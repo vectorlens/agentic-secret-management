@@ -37,6 +37,7 @@ public struct SiteQuestion {
     public var choices: [Choice]
     /// Chosen in advance. Nil when picking the wrong one would matter.
     public var suggested: String?
+    public var review: Review?
 
     public init(kind: Kind, caller: Caller, address: String, reason: String?, details: [Detail] = [], choices: [Choice], suggested: String?) {
         (self.kind, self.caller, self.address, self.reason) = (kind, caller, address, reason)

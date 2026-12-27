@@ -191,6 +191,13 @@ private struct StepView: View {
                 Link(t("Get %@", integration.title), destination: integration.website)
             }
         }
+        Toggle(isOn: $setup.checksRequests) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(t("Check every request with Claude Haiku first"))
+                Text(t("A request that does not fit the task gets a yellow triangle. Haiku gets the request’s details and your last message, never a secret, through your Claude Code."))
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
         Text(t("New conversations will have it; ones that are open now will not. Disconnecting works at once."))
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
