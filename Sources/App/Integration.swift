@@ -27,7 +27,7 @@ final class Integration {
 
     static let all = [claude, codex]
 
-    private static let claude = Integration(
+    static let claude = Integration(
         agent: "Claude", title: "Claude Code", website: "https://claude.com/product/claude-code", settings: "/.claude.json",
         hasEntry: { data in
             let read = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
@@ -76,7 +76,7 @@ final class Integration {
         if readsEntry() { throw Problem(message: t("%@ answered: %@", title, String(output.suffix(200)))) }
     }
 
-    private func find() -> String? {
+    func find() -> String? {
         let usual = ["\(home)/.local/bin/", "/opt/homebrew/bin/", "/usr/local/bin/"].map { $0 + program }
         if let found = (usual + bundled()).first(where: Self.isProgram) { return found }
         // Installed in a place only the person's shell knows.

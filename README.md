@@ -7,11 +7,12 @@ If you are tired of approving 1Password prompts without seeing what the agent wa
 - **Agents look up names on their own.** An agent you connected can search item names, and only names, without asking you.
 - **You choose what and for how long.** One item, a vault or all of 1Password; once, for a while or until the session ends. You approve with Touch ID.
 - **Every request comes with the details:** which agent, from which project and session, its reason and your last message to it.
-- **Every request is in an audit log** on your Mac. It is a plain file, so a small model like Claude Haiku can read it and raise the alarm when a request looks unauthorized or unnecessary.
+- **A doubtful request gets a yellow triangle.** Turn on the check in the setup window, and Claude Haiku looks at each request before you do. If it does not fit the task, the window says why. You still decide.
+- **Every request is in an audit log** on your Mac, a plain file that you or another agent can go through.
 
 The secret goes to the command, not to the conversation.
 
-It is a macOS app with an MCP server, a command and a Chrome extension. It sends nothing anywhere: no account, no cloud, no telemetry. [Product page](https://vectorlens.ai/en/agentic-secret-management/)
+It is a macOS app with an MCP server, a command and a Chrome extension. No account, no cloud, no telemetry. [Product page](https://vectorlens.ai/en/agentic-secret-management/)
 
 ## What an agent can do
 

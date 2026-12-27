@@ -27,6 +27,9 @@ final class Setup: ObservableObject {
 
     @Published private(set) var wasUsed = false
     @Published var opensAtLogin = true
+    @Published var checksRequests = Settings.load().checksRequests == true {
+        didSet { do { try Settings.change { $0.checksRequests = checksRequests } } catch { log.error("cannot save the setting: \(error)") } }
+    }
     /// While the person follows the steps in another app.
     @Published private(set) var staysInFront = false
     /// Opened by a click on its title, instead of the next one to do.

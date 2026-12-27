@@ -1,4 +1,5 @@
 import AppKit
+import Broker
 
 /// One line of an approval window: what it is about on the left, the answer on the right.
 struct Fact {
@@ -15,6 +16,29 @@ struct Fact {
         field.font = .systemFont(ofSize: 13, weight: weight == .strong || weight == .warning ? .semibold : .regular)
         field.textColor = weight == .quiet ? .secondaryLabelColor : weight == .warning ? .systemRed : .labelColor
         return field
+    }
+
+    /// Says so when something is wrong with the request, or when nobody could look at it.
+    static func check(_ review: Review?) -> [Fact] {
+        switch review {
+        case nil, .fits: []
+        case .unavailable: [Fact(t("Check"), t("Haiku did not answer, so nobody checked this"), .quiet)]
+        case .doubt(let why): [Fact(t("Check"), warning(why.isEmpty ? t("This may not fit the task") : why))]
+        }
+    }
+
+    private static func warning(_ why: String) -> NSView {
+        let sign = NSImageView(image: NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: t("Warning"))!)
+        sign.symbolConfiguration = .init(pointSize: 18, weight: .semibold).applying(.init(paletteColors: [.black, .systemYellow]))
+        sign.setContentHuggingPriority(.required, for: .horizontal)
+        let words = NSTextField(wrappingLabelWithString: why)
+        words.isSelectable = false
+        words.font = .systemFont(ofSize: 13, weight: .semibold)
+        words.preferredMaxLayoutWidth = FactsView.contentWidth - 32
+        let row = NSStackView(views: [sign, words])
+        row.alignment = .firstBaseline
+        row.spacing = 8
+        return row
     }
 
     init(_ label: String, _ content: NSView) { (self.label, self.content) = (label, content) }

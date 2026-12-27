@@ -424,7 +424,7 @@ public final class Sites {
         let question = SiteQuestion(
             kind: kind, caller: task.caller, address: kind == .login || kind == .createAccount ? task.page.shown : task.page.whole ?? task.page.shown, reason: task.reason,
             details: details, choices: choices, suggested: suggested)
-        switch gate.choose(question, cancelled: { [weak self] in self?.isOver(task) ?? true }) {
+        switch gate.choose(question, cancelled: { [weak self] in self?.isOver(task) ?? true }, warned: { note(task, Entry.warned) }) {
         case .chosen(let id) where choices.contains { $0.id == id }:
             synced {
                 task.entry.outcome = .approved

@@ -74,6 +74,7 @@ final class ApprovalWindow: Approver {
             ? t("Let %@ use “%@”?", caller.agent, names(question.items.map(\.title), limit: 1))
             : t("Let %@ use these items?", caller.agent)
         alert.accessoryView = FactsView([
+            Fact.check(question.review),
             [
                 Fact(question.items.count > 1 ? t("Items") : t("Item"), names(question.items.map(\.title), limit: Question.mostItems), .strong),
                 Fact(question.vaults.count > 1 ? t("Vaults") : t("Vault"), names(question.vaults.map(\.name), limit: Question.mostItems), .strong),

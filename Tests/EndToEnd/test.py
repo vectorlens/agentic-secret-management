@@ -187,6 +187,14 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(codes, [0] * 12)
         self.assertEqual(len(self.questions()), 1)
 
+    def test_a_doubtful_request_is_shown_with_a_warning(self):
+        self.put("answer", "once")
+        self.put("reviewer", """#!/bin/sh\ncat > /dev/null\necho '{"result":"{\\\\"warn\\\\":true,\\\\"why\\\\":\\\\"Not for this task\\\\"}"}'\n""")
+        os.chmod(self.folder + "/reviewer", 0o700)
+        self.assertEqual(self.run_cli("run", "--secret", "KEY=op://v1/i1/password", "--", "true").returncode, 0)
+        self.assertTrue(self.questions()[-1].endswith("|warning: Not for this task"), self.questions())
+        self.assertEqual((self.journal()[-1]["outcome"], self.journal()[-1]["note"]), ("approved", "shown with a warning"))
+
     def test_journal_holds_no_values_and_is_private(self):
         self.put("answer", "session")
         self.run_cli("run", "--secret", f"A={KEY}", "--", "true")

@@ -10,6 +10,8 @@ struct Settings: Codable {
     var usesBrowser: Bool?
     /// The setup window has been seen through, so it no longer opens by itself.
     var isSetUp: Bool?
+    /// Claude Haiku looks at each request before the person does.
+    var checksRequests: Bool?
     /// Where the last new website account was saved, by ID.
     var vaultForNewLogins: String?
 

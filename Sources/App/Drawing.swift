@@ -18,6 +18,8 @@ func drawWindows(into folder: String) {
         ("several", Question(caller: caller, action: .access, items: [stripe, registry])),
         ("most", Question(caller: caller, action: .access, items: (1...Question.mostItems).map { ItemName(id: "m\($0)", title: "Service number \($0) with a longer name", vault: VaultName(id: "v\($0)", name: "Vault \($0)")) })),
         ("bare", Question(caller: bare, action: .read, items: [stripe])),
+        ("doubt", { var doubted = Question(caller: caller, action: .run, items: [registry], program: "sh"); doubted.review = .doubt("Fixing a button does not need the package registry token."); return doubted }()),
+        ("unchecked", { var unchecked = Question(caller: caller, action: .run, items: [stripe], program: "pytest"); unchecked.review = .unavailable; return unchecked }()),
     ] {
         draw(ApprovalWindow.window(for: question).0, name)
     }

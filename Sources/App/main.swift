@@ -35,7 +35,11 @@ if flock(only, LOCK_EX | LOCK_NB) != 0 { exit(0) }
 
 final class Delegate: NSObject, NSApplicationDelegate {
     private let journal: Journal
-    private let gate = Gate(approver: ApprovalWindow())
+    private let gate = Gate(
+        approver: ApprovalWindow(),
+        reviewer: HaikuReviewer(
+            isOn: { Settings.load().checksRequests == true }, program: Integration.claude.find, folder: folder.path,
+            language: Bundle.main.preferredLocalizations.first ?? "en"))
     private let admission = Admission(Settings.load().agents ?? [])
     private var menu: MenuBar!
     private var core: Core?

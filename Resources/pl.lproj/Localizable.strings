@@ -135,3 +135,10 @@
 "%@ answered: %@" = "Odpowiedź %@: %@";
 "Add again" = "Dodaj ponownie";
 "%@ may still ask, but its settings no longer have the tools." = "%@ nadal może prosić, ale w jego ustawieniach nie ma już narzędzi.";
+"Check" = "Ocena";
+"Warning" = "Ostrzeżenie";
+"Haiku did not answer, so nobody checked this" = "Haiku nie odpowiedział, prośba nie jest sprawdzona";
+"This may not fit the task" = "To może nie pasować do zadania";
+"Check Requests with Claude Haiku" = "Sprawdzaj prośby przez Claude Haiku";
+"Check every request with Claude Haiku first" = "Najpierw sprawdzaj każdą prośbę przez Claude Haiku";
+"A request that does not fit the task gets a yellow triangle. Haiku gets the request’s details and your last message, never a secret, through your Claude Code." = "Prośba, która nie pasuje do zadania, dostaje żółty trójkąt. Haiku dostaje szczegóły prośby i Twoją ostatnią wiadomość, nigdy sekret, przez Twój Claude Code.";
