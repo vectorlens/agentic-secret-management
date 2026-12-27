@@ -1,6 +1,15 @@
 # Agentic Secret Management
 
-Use 1Password with Claude Code and Codex without showing them your passwords and API keys. When an agent needs a secret, a window on your Mac says which conversation asks, for what and why. You approve with Touch ID, and the secret goes to the command, not to the conversation.
+Password and secret management for the agentic era: 1Password for Claude Code and Codex, with you in control.
+
+If you are tired of approving 1Password prompts without seeing what the agent wants, try this:
+
+- **Agents look up names on their own.** An agent you connected can search item names, and only names, without asking you.
+- **You choose what and for how long.** One item, a vault or all of 1Password; once, for a while or until the session ends. You approve with Touch ID.
+- **Every request comes with the details:** which agent, from which project and session, its reason and your last message to it.
+- **Every request is in an audit log** on your Mac. It is a plain file, so a small model like Claude Haiku can read it and raise the alarm when a request looks unauthorized or unnecessary.
+
+The secret goes to the command, not to the conversation.
 
 It is a macOS app with an MCP server, a command and a Chrome extension. It sends nothing anywhere: no account, no cloud, no telemetry. [Product page](https://vectorlens.ai/en/agentic-secret-management/)
 
@@ -23,10 +32,12 @@ How it protects your secrets: [SECURITY.md](SECURITY.md).
 ## Installing
 
 ```sh
-curl -fsSL https://vectorlens.ai/agentic-secret-management/install.sh | sh
+curl -fsSL https://github.com/vectorlens/agentic-secret-management/releases/latest/download/install.sh | sh
 ```
 
-It puts the app in Applications, without an administrator password, and opens a setup window with four steps:
+The [script](scripts/install.sh) downloads the app from the [latest release](https://github.com/vectorlens/agentic-secret-management/releases/latest), checks its SHA-256, puts it in Applications without an administrator password and opens it. To build the app yourself instead, see [Developing](#developing).
+
+The setup window has four steps:
 
 1. **1Password:** turn on Settings > Developer > Integrate with 1Password SDKs and type your account's name.
 2. **Your agents:** connect Claude Code, Codex or both, each with Touch ID. That lets the agent ask and adds the tools to all your projects, in the terminal and in the Claude or ChatGPT app. Then start a new conversation.
@@ -74,7 +85,7 @@ Needs Go, Node 24, Swift 6 from Apple's Command Line Tools (`xcode-select --inst
 
 How to change the code: [CONTRIBUTING.md](CONTRIBUTING.md). How the extension and the app talk: [docs/browser-protocol.md](docs/browser-protocol.md).
 
-A release: raise `version` in `Sources/Shared/Product.swift`, and in `extension/static/manifest.json` when the extension changed, run `scripts/release.sh` and put both files where the page serves them.
+A release: raise `version` in `Sources/Shared/Product.swift`, and in `extension/static/manifest.json` when the extension changed, merge, then push the tag `v<version>`. GitHub builds the app, attests which commit it comes from and publishes the release.
 
 ## License
 

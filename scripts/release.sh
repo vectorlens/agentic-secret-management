@@ -1,10 +1,10 @@
 #!/bin/bash
-# Makes build/release with the app for all Macs and the script that installs it. The argument is the address both will have.
+# Makes build/release with the app for all Macs and the script that installs it. The argument is the address both will have; by default the GitHub release of this version.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-address=${1:-https://vectorlens.ai/agentic-secret-management}
 value() { sed -n "s/.*static let $1 = \"\(.*\)\"/\1/p" Sources/Shared/Product.swift; }
 name=$(value name) command=$(value command) version=$(value version)
+address=${1:-https://github.com/vectorlens/agentic-secret-management/releases/download/v$version}
 
 ARCHITECTURES="arm64 x86_64" scripts/build.sh
 release=build/release

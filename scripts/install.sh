@@ -1,6 +1,6 @@
 #!/bin/sh
 # Installs Agentic Secret Management @VERSION@: puts the app in Applications and opens it. Needs no administrator password.
-# https://vectorlens.ai/agentic-secret-management/
+# Source: https://github.com/vectorlens/agentic-secret-management
 set -eu
 
 url=@URL@
