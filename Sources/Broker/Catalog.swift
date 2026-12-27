@@ -118,26 +118,29 @@ public final class Catalog {
     }
 
     /// Four at once, since the first search across a large account would otherwise take over a minute.
+    /// On threads of their own: a shared pool may have none left while its threads wait here.
     private func fill(_ places: [ListedVault]) throws {
-        let results = NSLock()
+        let state = NSLock()
+        var waiting = places[...]
         var failure: Error?
-        let queue = OperationQueue()
-        queue.maxConcurrentOperationCount = 4
-        for place in places {
-            queue.addOperation { [self] in
-                let result = Result { try source.items(in: place.vault) }
-                results.lock()
-                defer { results.unlock() }
-                switch result {
-                case .success(let items): shelves[place.vault.id] = Shelf(version: place.version, items: items)
-                case .failure(let error as SourceError) where error.isDenied: shelves[place.vault.id] = Shelf(version: place.version, items: nil)
-                case .failure(let error):
-                    failure = error
-                    queue.cancelAllOperations()
+        let done = DispatchGroup()
+        for _ in 0..<min(4, places.count) {
+            done.enter()
+            Thread.detachNewThread { [self] in
+                defer { done.leave() }
+                while let place = state.withLock({ failure == nil ? waiting.popFirst() : nil }) {
+                    let result = Result { try source.items(in: place.vault) }
+                    state.withLock {
+                        switch result {
+                        case .success(let items): shelves[place.vault.id] = Shelf(version: place.version, items: items)
+                        case .failure(let error as SourceError) where error.isDenied: shelves[place.vault.id] = Shelf(version: place.version, items: nil)
+                        case .failure(let error): failure = error
+                        }
+                    }
                 }
             }
         }
-        queue.waitUntilAllOperationsAreFinished()
+        done.wait()
         if let failure { throw failure }
     }
 }
