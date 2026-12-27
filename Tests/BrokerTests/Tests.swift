@@ -174,6 +174,16 @@ func question(_ items: ItemName..., from who: Caller = caller) -> Question { Que
         #expect(try catalog.find(ItemQuery("op://v1/New")!).id == "i3")
         #expect(source.listed == 2)
     }
+
+    /// Reading vaults must not wait for threads that others hold, as it does when Swift's own pool is full.
+    @Test func searchesOnEveryThreadAtOnceEnd() async {
+        await withTaskGroup(of: Int?.self) { group in
+            for _ in 0..<(4 * ProcessInfo.processInfo.activeProcessorCount) {
+                group.addTask { try? Catalog(source: FakeSource()).search(["stripe"], vault: nil).found.count }
+            }
+            for await found in group { #expect(found == 2) }
+        }
+    }
 }
 
 @Suite struct Conversation {
