@@ -49,6 +49,7 @@ type AppToExtension =
   | { type: "refused"; reason: "version" | "busy" }
   | { type: "reload" }
   | { type: "start"; taskId: string; mode: "login"; url: string }
+  | { type: "start"; taskId: string; mode: "confirm"; url: string }
   | { type: "start"; taskId: string; mode: "signup"; url: string; profile: SignupProfile }
   | { type: "start"; taskId: string; mode: "save"; url: string; clicks: string[]; prefix?: string | null }
   | { type: "start"; taskId: string; mode: "twoFactor"; url: string; clicks: string[]; finishClicks: string[] }
@@ -76,6 +77,8 @@ type SignupProfile = {
 type Outcome =
   | { status: "submitted"; page: string }
   | { status: "rejected" }
+  | { status: "code_only" }
+  | { status: "nothing_to_confirm" }
   | { status: "cancelled" }
   | { status: "timed_out" }
   | { status: "site_mismatch"; origin: string }
@@ -93,6 +96,7 @@ type Outcome =
 - In `twoFactor` and `recoveryCodes`, `needSecret` for the password is sent at most once, and only for a page with one password field and nothing else to fill in.
 - `codes_file` is there when one of `finishClicks` made the site download a file with the recovery codes. The extension deletes only the first file that comes from that site within 10 s of its own press. `left`: it could not.
 - `recoveryCodes` as a mode saves the recovery codes of an account that already has two-factor sign-in on.
+- `confirm` answers a page that asks a signed-in account who is there. `code_only` ends a `login` on such a page, and `nothing_to_confirm` ends a `confirm` on a page that does not ask.
 - `start` is sent only after the person approved, and for `signup` only after the new password is saved.
 - `finished` is sent exactly once per task. After it, the app gives that task no more secrets.
 - `declined` means a person said no. The extension does not repeat that request.
@@ -131,7 +135,8 @@ The app decides; the extension only reports addresses. Checked for every secret 
 - `https` only, plain `http` only on localhost.
 - Same port and exactly the same host as the saved address, with or without `www.`.
 - The form must send to that same host, to its subdomain when the item's autofill setting allows it, or to any other address saved in the same item.
-- When signing in, a one-time code is given only after the password in the same task.
+- When signing in, a one-time code is given only after the password in the same task. A code alone can confirm deleting something, so that takes a `confirm` task with an approval of its own.
+- In `confirm`: the code once and the password once, never the username.
 - Per task: 20 usernames, 3 passwords, 3 codes, and a new two-factor code once.
 - When turning on two-factor sign-in or saving recovery codes: the password once, and never after a new two-factor secret has been saved, because it could then confirm turning the protection off.
 

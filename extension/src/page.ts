@@ -11,7 +11,7 @@ globalThis.agenticSecrets ??= (() => {
   const CAPTCHA = /captcha|arkoselabs|challenges\.cloudflare|turnstile/i;
   const CHECK_ADDRESS = /verif|challenge|captcha|checkpoint|two-?factor|\b(2fa|mfa|otp)\b/i;
   const CHECK_HEADING =
-    /verif|check your (e-?mail|inbox)|confirm your|(enter|sent).{0,20}code|weryfik|potwierd|sprawdź.{0,10}(skrzynk|mail|poczt)|(wpisz|podaj).{0,12}kod/i;
+    /verif|check your (e-?mail|inbox)|confirm (your|access|it.?s you)|(enter|sent).{0,20}code|weryfik|potwierd|sprawdź.{0,10}(skrzynk|mail|poczt)|(wpisz|podaj).{0,12}kod/i;
   const TEXT_TYPES = new Set(["text", "email", "tel", ""]);
 
   const filledSecrets = new Set<HTMLInputElement>();

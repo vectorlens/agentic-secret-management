@@ -1,6 +1,6 @@
 import { openConnection, type RunTask } from "./connection.ts";
 import { saveKey } from "./save-window.ts";
-import { logIn, signUp } from "./sign-in-window.ts";
+import { confirmIdentity, logIn, signUp } from "./sign-in-window.ts";
 import { enableTwoFactor, saveRecoveryCodes } from "./two-factor-window.ts";
 
 const HOST = "ai.vectorlens.agenticsecretmanagement";
@@ -12,6 +12,8 @@ const runTask: RunTask = (task, app, ended) => {
   switch (task.mode) {
     case "login":
       return logIn(task.url, app.askSecret, ended);
+    case "confirm":
+      return confirmIdentity(task.url, app.askSecret, ended);
     case "signup":
       return signUp(task.url, task.profile, app.askSecret, ended);
     case "save":

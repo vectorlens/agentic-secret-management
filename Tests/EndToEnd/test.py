@@ -215,7 +215,7 @@ class EndToEnd(unittest.TestCase):
         listed = new.ask("tools/list", {"_meta": CURRENT})["result"]
         self.assertEqual([t["name"] for t in listed["tools"]], [
             "search_items", "show_item", "request_access",
-            "login", "create_account", "save_secret", "enable_two_factor", "save_recovery_codes", "confirm_account", "wait"])
+            "login", "confirm_identity", "create_account", "save_secret", "enable_two_factor", "save_recovery_codes", "confirm_account", "wait"])
         self.assertGreaterEqual(listed["ttlMs"], 0)
         refused = new.ask("tools/list", {"_meta": {**CURRENT, "io.modelcontextprotocol/protocolVersion": "2099-01-01"}})
         self.assertEqual((refused["error"]["code"], refused["error"]["data"]["supported"]), (-32022, ["2026-07-28"]))

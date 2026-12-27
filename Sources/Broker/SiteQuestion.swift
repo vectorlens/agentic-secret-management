@@ -1,7 +1,7 @@
 /// What the person is asked before something happens on a website.
 public struct SiteQuestion {
     public enum Kind: Equatable {
-        case login, createAccount, saveSecret, enableTwoFactor, saveRecoveryCodes
+        case login, confirmIdentity, createAccount, saveSecret, enableTwoFactor, saveRecoveryCodes
         /// The page showed several things that could be the key.
         case pickKey
     }
@@ -18,6 +18,8 @@ public struct SiteQuestion {
         case alsoSaves(String)
         /// Typed once if the site asks again who is there.
         case passwordIfAsked
+        /// The code or the password, whichever the site asks for.
+        case types
         case item(String)
         /// The page belongs to an account by this name, which may not be the chosen one.
         case otherAccount(String)

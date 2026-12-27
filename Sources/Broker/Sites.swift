@@ -41,6 +41,7 @@ public final class Sites {
     private final class Window {
         enum Kind {
             case signIn(SavedLogin)
+            case confirmation(SavedLogin)
             case save(Target)
             /// With every login saved for the site, to notice that the browser is signed in to another one.
             case twoFactor(SavedLogin, site: [SavedLogin])
@@ -64,13 +65,13 @@ public final class Sites {
 
         var websites: [Website] {
             switch kind {
-            case .signIn(let login), .twoFactor(let login, _), .recoveryCodes(let login): login.websites
+            case .signIn(let login), .confirmation(let login), .twoFactor(let login, _), .recoveryCodes(let login): login.websites
             case .save(let target): target.websites
             }
         }
         var item: ItemName {
             switch kind {
-            case .signIn(let login), .twoFactor(let login, _), .recoveryCodes(let login): login.item
+            case .signIn(let login), .confirmation(let login), .twoFactor(let login, _), .recoveryCodes(let login): login.item
             case .save(let target): target.item
             }
         }
@@ -156,6 +157,7 @@ public final class Sites {
         case .wait(let id): return wait(for: try task(id, caller))
         case .confirmAccount(let id): return try confirm(try task(id, caller))
         case .login(let asked, _): (page, action) = (asked, .login)
+        case .confirmIdentity(let asked, _): (page, action) = (asked, .confirmIdentity)
         case .createAccount(let asked, _, _): (page, action) = (asked, .createAccount)
         case .saveSecret(let asked, _, _, _, _): (page, action) = (asked, .saveSecret)
         case .enableTwoFactor(let asked, _, _, _): (page, action) = (asked, .enableTwoFactor)
@@ -163,7 +165,7 @@ public final class Sites {
         }
         guard let address = Address(page.url), address.isFillable else { throw SourceError("url must be a full https address, without a username in it") }
         try check(request)
-        if Self.pressesButtons(request), address.whole == nil { throw SourceError("this address is too long to show to the person; open a shorter one") }
+        if Self.showsWholeAddress(request), address.whole == nil { throw SourceError("this address is too long to show to the person; open a shorter one") }
         guard let link = connected() else {
             if let problem { throw SourceError("the browser extension may not connect: \(problem)") }
             throw SourceError("the browser extension is not connected. Ask the person to open Chrome, or to finish the Chrome step in \(Product.name)'s setup window")
@@ -186,9 +188,10 @@ public final class Sites {
         return wait(for: task)
     }
 
-    private static func pressesButtons(_ request: SiteRequest) -> Bool {
+    /// Where something changes or is confirmed, so the person has to see exactly which page it is.
+    private static func showsWholeAddress(_ request: SiteRequest) -> Bool {
         switch request {
-        case .saveSecret, .enableTwoFactor, .saveRecoveryCodes: true
+        case .confirmIdentity, .saveSecret, .enableTwoFactor, .saveRecoveryCodes: true
         case .login, .createAccount, .wait, .confirmAccount: false
         }
     }
@@ -267,6 +270,7 @@ public final class Sites {
         do {
             switch request {
             case .login(_, let account): status = try login(task, account)
+            case .confirmIdentity(_, let account): status = try confirmIdentity(task, account)
             case .createAccount(_, let title, let profile): status = try createAccount(task, title, profile)
             case .saveSecret(_, let clicks, let prefix, let query, let field): status = try saveSecret(task, clicks, prefix, query, field)
             case .enableTwoFactor(_, let account, let clicks, let finishClicks): status = try enableTwoFactor(task, account, clicks, finishClicks)
@@ -297,6 +301,12 @@ public final class Sites {
         let login = try pick(task, .login, logins, [])
         synced { task.login = login }
         return try open(task, .signIn(login), ["mode": "login"])
+    }
+
+    /// A code alone can confirm deleting something, so the person is asked about exactly this and not about signing in.
+    private func confirmIdentity(_ task: Task, _ account: String?) throws -> [String: JSON] {
+        let login = try pick(task, .confirmIdentity, try savedLogins(task, account), [.types])
+        return try open(task, .confirmation(login), ["mode": "confirm"])
     }
 
     private func createAccount(_ task: Task, _ title: String, _ profile: SignupProfile) throws -> [String: JSON] {
@@ -540,7 +550,7 @@ public final class Sites {
     /// Only what the protocol allows, with texts that may come from the page cut short.
     private static func outcome(_ reported: JSON?) -> [String: JSON]? {
         let known: Set = [
-            "submitted", "rejected", "cancelled", "timed_out", "site_mismatch", "failed", "not_saved", "two_factor_on", "two_factor_unfinished", "recovery_codes_saved",
+            "submitted", "rejected", "code_only", "nothing_to_confirm", "cancelled", "timed_out", "site_mismatch", "failed", "not_saved", "two_factor_on", "two_factor_unfinished", "recovery_codes_saved",
         ]
         guard let status = reported?["status"]?.string, known.contains(status) else { return nil }
         var outcome: [String: JSON] = ["status": .string(status)]
@@ -567,6 +577,14 @@ public final class Sites {
                     let count = window.reads[kind, default: 0]
                     window.reads[kind] = count + 1
                     return count < Self.mostReads[kind]!
+                }
+                value = mayRead ? try source.value(kind, of: login.item) : nil
+            case .confirmation(let login):
+                // Each at most once: one approval confirms one thing.
+                let mayRead = synced {
+                    guard kind != .username, window.reads[kind] == nil else { return false }
+                    window.reads[kind] = 1
+                    return true
                 }
                 value = mayRead ? try source.value(kind, of: login.item) : nil
             case .twoFactor(let login, _), .recoveryCodes(let login):

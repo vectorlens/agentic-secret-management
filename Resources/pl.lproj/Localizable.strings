@@ -46,6 +46,9 @@
 "Commands cannot reach the app. Quit it and open it again." = "Polecenia nie docierają do aplikacji. Zamknij ją i otwórz ponownie.";
 "continue on %@" = "kontynuować na %@";
 "Let %@ sign in to %@?" = "Czy %@ może zalogować się na %@?";
+"Let %@ confirm on %@ that it is you?" = "Czy %@ może potwierdzić na %@, że to Ty?";
+"Types" = "Wpisze";
+"the two-factor code and the password, each once and only if the site asks" = "kod 2FA i hasło, każde raz i tylko, gdy strona o nie zapyta";
 "Let %@ create an account on %@?" = "Czy %@ może założyć konto na %@?";
 "Let %@ create a key on %@?" = "Czy %@ może utworzyć klucz na %@?";
 "Let %@ turn on two-factor codes on %@?" = "Czy %@ może włączyć kody 2FA na %@?";
