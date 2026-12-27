@@ -394,6 +394,7 @@ private let key: JSON = "sk-test-0123456789abcdef"
             try #require(Date() < end, "the app did not start listening")
             usleep(20_000)
         }
+        Wire.setTimeout(client, seconds: 20)
         try Wire.send(["type": "hello", "protocol": 1] as JSON, to: client)
         _ = try Wire.receive(JSON.self, from: client)
         guard case .task(let id, _) = try sites.answer(.saveSecret(page, clicks: ["Create"], prefix: nil, item: ItemQuery(item: "Shop"), field: "t"), caller) else { return }

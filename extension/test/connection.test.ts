@@ -54,7 +54,7 @@ describe("the connection to the app", { concurrency: true }, () => {
       async ({ app, browser }) => {
         await until(async () => (await browser.title()) === title, "the reason");
         assert.equal(await browser.badge(), "!");
-        assert.ok(app.connections[0]!.socket.destroyed);
+        await until(() => app.connections[0]!.socket.destroyed, "the extension to hang up");
         assert.equal((await browser.alarm())?.periodInMinutes, 1);
         await browser.ringAlarm();
         await until(async () => (await browser.title()) === "Agentic Secret Management is working", "the next attempt");
