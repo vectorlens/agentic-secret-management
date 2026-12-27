@@ -28,7 +28,7 @@ With the Chrome extension, an agent can also ask to be signed in to a website, t
 
 You approve items or whole vaults once, for a while or until the agent's session ends; all of 1Password for an hour at most. Consents live in memory only.
 
-How it protects your secrets: [SECURITY.md](SECURITY.md).
+How it protects your secrets: [SECURITY.md](SECURITY.md). What it reads, writes and connects to, and how to verify a release: [Check it yourself](#check-it-yourself).
 
 ## Installing
 
@@ -73,6 +73,39 @@ No tool returns a secret. After you agree, the agent runs its command with `agen
 
 - An agent that runs commands in a sandbox has to run `agentic-secret-management run` outside it, or be allowed to connect to `~/Library/Application Support/Agentic Secret Management/socket`. Codex blocks this by default.
 - Consent "until the session ends" belongs to the agent's process. Apps that keep several conversations in one process, such as Antigravity, share it between them until they quit.
+
+## Check it yourself
+
+**What it connects to:** nothing on the internet. The app has no servers, no analytics and no updater. It talks to 1Password's app through [1Password's official SDK](https://github.com/1password/onepassword-sdk-go), to its extension through Chrome's native messaging and to agents through a socket that only your account can open. To see it for yourself:
+
+```sh
+lsof -nP -a -i -p "$(pgrep -d, -f 'Agentic Secret Management.app/Contents')"   # prints nothing: no connections
+```
+
+With the check of requests on, it starts your own Claude Code or Codex, which asks its model as in any conversation.
+
+**What it reads:**
+
+- your 1Password items: names when an agent searches, values only after you agree
+- for the approval window, the title of the Claude Code conversation that asks and your last message in it, from `~/.claude` and `~/Library/Application Support/Claude`
+- the MCP servers in the settings of Claude Code, Codex and Antigravity, and Codex's list of models
+
+**What it writes:**
+
+- its settings, its journal and a copy of the extension in `~/Library/Application Support/Agentic Secret Management`
+- its own entry among the MCP servers of the agents you connect
+- a note that lets Chrome start its helper, in `~/Library/Application Support/Google/Chrome/NativeMessagingHosts`
+- logins, keys and two-factor codes in 1Password, each after you agree
+
+**Where a release comes from:** GitHub builds it from the tagged commit and signs a statement that says so. With [GitHub's command](https://cli.github.com) you can check a download:
+
+```sh
+gh attestation verify agentic-secret-management-*.zip --repo vectorlens/agentic-secret-management
+```
+
+**Build it from source:** `scripts/build.sh` makes the same app on your Mac, and `scripts/test.sh` runs all tests without a 1Password account.
+
+**What checks the code:** every change goes through a pull request with all tests, [CodeQL](.github/workflows/codeql.yml) and a [review of its dependencies](.github/workflows/dependencies.yml). [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/vectorlens/agentic-secret-management) rates the project's practices every week. Dependencies and build tools are pinned to exact versions. Found a problem? [Report it privately](SECURITY.md).
 
 ## Developing
 
