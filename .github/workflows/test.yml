@@ -1,12 +1,15 @@
 name: Test
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: test-${{ github.ref }}
-  cancel-in-progress: true
+  # A cancelled run would leave the main branch marked as failed.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
     runs-on: macos-26
