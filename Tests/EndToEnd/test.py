@@ -40,6 +40,11 @@ class McpClient:
 
 
 class EndToEnd(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # The first start of the system's Python, which runs the stand-in helper, can take many seconds.
+        subprocess.run(["/usr/bin/python3", "-c", ""], check=True)
+
     def setUp(self):
         # Short, since a socket's path may have at most 103 bytes.
         self.folder = tempfile.mkdtemp(dir="/tmp", prefix="kc")
@@ -48,6 +53,7 @@ class EndToEnd(unittest.TestCase):
         self.put("agents", str(os.getpid()))
         self.put("answer", "")
         if "stranger" in self._testMethodName: self.put("strangers", "")
+        if "silent_helper" in self._testMethodName: self.put("patience", "5")
         self.app = subprocess.Popen([BIN + "/TestApp", self.folder, CLI, self.folder + "/helper"])
         self.addCleanup(self.app.wait)
         self.addCleanup(self.app.terminate)
@@ -149,10 +155,11 @@ class EndToEnd(unittest.TestCase):
         run = lambda: self.run_cli("run", "--secret", f"A={KEY}", "--", "touch", self.folder + "/ran")
         for _ in range(2): self.assertIn("is not connected", run().stderr)
         self.assertEqual(len(self.questions()), 1)
-        # Connected again a second later, by the same agent process: it has to ask again.
+        # Connected again, with the same agent process: it has to ask again.
         self.put("answer", "no")
-        time.sleep(1.5)
-        self.assertIn("said no", run().stderr)
+        end = time.time() + 10
+        while "is not connected" in (said := run().stderr): self.assertLess(time.time(), end, said)
+        self.assertIn("said no", said)
         self.assertEqual(len(self.questions()), 2)
         self.assertFalse(os.path.exists(self.folder + "/ran"))
 
@@ -160,6 +167,8 @@ class EndToEnd(unittest.TestCase):
         self.put("mode", "crash")
         self.assertIn("helper stopped", self.run_cli("search", "stripe").stderr)
         self.assertEqual(self.run_cli("search", "stripe").returncode, 0)
+
+    def test_a_silent_helper_is_not_waited_for_without_end(self):
         self.put("mode", "hang")
         self.assertIn("in time", self.run_cli("show", "op://v1/i1").stderr)
         self.assertEqual(self.run_cli("show", "op://v1/i1").returncode, 0)
