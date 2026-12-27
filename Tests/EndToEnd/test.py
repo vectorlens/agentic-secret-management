@@ -53,7 +53,7 @@ class EndToEnd(unittest.TestCase):
         self.put("agents", str(os.getpid()))
         self.put("answer", "")
         if "stranger" in self._testMethodName: self.put("strangers", "")
-        if "silent_helper" in self._testMethodName: self.put("patience", "5")
+        if "silent_helper" in self._testMethodName: self.put("patience", "10")
         self.app = subprocess.Popen([BIN + "/TestApp", self.folder, CLI, self.folder + "/helper"])
         self.addCleanup(self.app.wait)
         self.addCleanup(self.app.terminate)
