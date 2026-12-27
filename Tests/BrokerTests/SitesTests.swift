@@ -387,7 +387,13 @@ private let key: JSON = "sk-test-0123456789abcdef"
         let port = BrowserPort(sites: sites, socket: folder + "/s", extensionVersion: nil) { _, _ in nil }
         Thread.detachNewThread { try? port.listen() }
         let client = socket(AF_UNIX, SOCK_STREAM, 0)
-        for _ in 0..<100 where Wire.withAddress(folder + "/s", { connect(client, $0, $1) }) != 0 { usleep(20_000) }
+        // A connection the app gave up on must fail the test, not end all of them.
+        _ = fcntl(client, F_SETNOSIGPIPE, 1)
+        let end = Date() + 10
+        while Wire.withAddress(folder + "/s", { connect(client, $0, $1) }) != 0 {
+            try #require(Date() < end, "the app did not start listening")
+            usleep(20_000)
+        }
         try Wire.send(["type": "hello", "protocol": 1] as JSON, to: client)
         _ = try Wire.receive(JSON.self, from: client)
         guard case .task(let id, _) = try sites.answer(.saveSecret(page, clicks: ["Create"], prefix: nil, item: ItemQuery(item: "Shop"), field: "t"), caller) else { return }
