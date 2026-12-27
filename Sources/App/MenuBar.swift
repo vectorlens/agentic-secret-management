@@ -57,9 +57,9 @@ final class MenuBar: NSObject, NSMenuDelegate {
         if sessions > 0 { menu.addItem(action(t("Take back all access (sessions: %d)", sessions), #selector(revoke))) }
         menu.addItem(action(t("Open the Journal"), #selector(openJournal)))
         menu.addItem(action(t("Setup…"), #selector(setup)))
-        let check = action(t("Check Requests with Claude Haiku"), #selector(toggleCheck))
+        let check = action(t("Check Requests with %@", Integration.checkers(of: Set(Settings.load().agents ?? []))), #selector(toggleCheck))
         check.state = Settings.load().checksRequests == true ? .on : .off
-        check.toolTip = t("A request that does not fit the task gets a yellow triangle. Haiku gets the request’s details and your last message, never a secret, through your Claude Code.")
+        check.toolTip = t("A request that does not fit the task gets a yellow triangle. The model of the agent that asks gets the request’s details and your last message, never a secret.")
         menu.addItem(check)
         let login = action(t("Open at Login"), #selector(toggleLogin))
         login.state = OpenAtLogin.isOn ? .on : .off

@@ -62,8 +62,8 @@ let agent = Agent(name: "Test agent") { pid in
 let patience = (try? String(contentsOfFile: folder.path + "/patience", encoding: .utf8)).flatMap(TimeInterval.init) ?? 25
 let source = OnePassword(helper: helper, account: "Test", patience: patience)
 /// A file `reviewer` in the test folder takes the place of Claude Code.
-let reviewer = HaikuReviewer(
-    isOn: { FileManager.default.fileExists(atPath: folder.path + "/reviewer") }, program: { folder.path + "/reviewer" }, folder: folder.path, language: "en", patience: 25)
+let reviewer = ModelReviewer(
+    isOn: { FileManager.default.fileExists(atPath: folder.path + "/reviewer") }, models: [agent.name: .haiku(program: { folder.path + "/reviewer" })], folder: folder.path, language: "en")
 let gate = Gate(approver: FileApprover(folder: folder.path), reviewer: reviewer, answerTime: 2)
 let journal = try Journal(folder: folder.journal)
 let sites = Sites(source: source, gate: gate, journal: journal, vaultMemory: .init(load: { nil }, save: { _ in }), patience: 5, connecting: 5, wakeBrowser: {})

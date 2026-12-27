@@ -35,7 +35,10 @@ func drawWindows(into folder: String) {
         ("key", site(.saveSecret, [.clicks(["Create token", "Confirm"]), .overwrites("token")], [("Shop panel", "Work")], suggested: 0)),
         ("two-factor", site(.enableTwoFactor, [.clicks(["Enable", "Continue", "Download"]), .alsoSaves("recovery codes"), .passwordIfAsked], [("Shop panel (anna@example.com)", "Work")], suggested: 0)),
     ] { draw(siteWindow(for: question).0, name) }
-    for (name, setup) in Setup.Step.allCases.map({ ("setup-\($0.rawValue + 1)", Setup(sample: $0)) }) + [("setup-3-opened", Setup(sample: .chrome, isOpened: true))] {
+    for (name, setup) in Setup.Step.allCases.map({ ("setup-\($0.rawValue + 1)", Setup(sample: $0)) }) + [
+        ("setup-3-opened", Setup(sample: .chrome, isOpened: true)), ("setup-2-claude", Setup(sample: .agents, connected: ["Claude"])),
+        ("setup-2-codex", Setup(sample: .agents, connected: ["Codex"])),
+    ] {
         let view = NSHostingView(rootView: SetupView(setup: setup, finish: {}).background(Color(nsColor: .windowBackgroundColor)))
         view.setFrameSize(view.fittingSize)
         // Controls look switched off outside a window.

@@ -7,7 +7,7 @@ If you are tired of approving 1Password prompts without seeing what the agent wa
 - **Agents look up names on their own.** An agent you connected can search item names, and only names, without asking you.
 - **You choose what and for how long.** One item, a vault or all of 1Password; once, for a while or until the session ends. You approve with Touch ID.
 - **Every request comes with the details:** which agent, from which project and session, its reason and your last message to it.
-- **A doubtful request gets a yellow triangle.** Turn on the check in the setup window, and Claude Haiku looks at each request before you do. If it does not fit the task, the window says why. You still decide.
+- **A doubtful request gets a yellow triangle.** Turn on the check in the setup window, and a small model of the agent that asks, Claude Haiku or GPT-6-Luna, looks at each request before you do. If it does not fit the task, the window says why. You still decide.
 - **Every request is in an audit log** on your Mac, a plain file that you or another agent can go through.
 
 The secret goes to the command, not to the conversation.
@@ -49,7 +49,7 @@ Needs macOS 14 or newer and the 1Password app. The setup window opens again from
 
 Only connected agents are answered. The app knows them by the signature of Anthropic or OpenAI on the running program, not by what they say. Everyone else is turned away. Disconnecting works at once and takes back what you had allowed.
 
-To make Claude prefer it to other ways of reading 1Password, add a line to `~/.claude/CLAUDE.md`:
+Connected agents learn from the MCP server when and how to use it. To make it a rule of your own as well, add a line to `~/.claude/CLAUDE.md` or `~/.codex/AGENTS.md`:
 
 > Get secrets from 1Password and sign in to websites through the `agentic-secret-management` MCP tools. Ask for access to all items at once, and run the command the answer gives. If I refuse, do not retry.
 

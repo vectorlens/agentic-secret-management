@@ -4,13 +4,14 @@ import Shared
 /// What agents see of the tools. None of them ever returns a secret: those reach programs only through `run`.
 enum Tools {
     static let instructions = """
-        \(Product.name) gives your shell commands passwords, API keys and tokens from the person's 1Password, without you seeing them. \
-        Use it whenever a task needs a secret. Find the items, ask for access to all of them at once, then run your command with:
+        \(Product.name) is how you use the person's 1Password without seeing a secret: passwords, API keys and tokens for your commands, \
+        sign-ins and new accounts in their Chrome, and new keys saved straight into 1Password. Use it first whenever a task needs any of these.
+        For a command, find the items, ask for access to all of them at once, then run:
         \(command) run --secret NAME=op://vault/item/field -- <command>
-        The secret is in the variable NAME for that command and hidden in its output. The person approves on this Mac. \
-        If they refuse, talk to them instead of trying another way.
-        To sign in to a website, create an account or turn on two-factor codes, use the website tools: they fill forms in a window \
-        of the person's Chrome that you cannot see, and your own tabs in that profile are signed in afterwards.
+        The secret is in the variable NAME for that command and hidden in its output.
+        On a website, login signs in, create_account registers, save_secret creates an API key and saves it, and enable_two_factor turns on \
+        two-factor codes. They work in a window of the person's Chrome that you cannot see, and your own tabs in that profile are signed in afterwards.
+        The person approves on this Mac. If they refuse, talk to them instead of trying another way.
         """
 
     static let list: JSON = [

@@ -19,10 +19,10 @@ struct Fact {
     }
 
     /// Says so when something is wrong with the request, or when nobody could look at it.
-    static func check(_ review: Review?) -> [Fact] {
+    static func check(_ review: Review?, _ caller: Caller) -> [Fact] {
         switch review {
         case nil, .fits: []
-        case .unavailable: [Fact(t("Check"), t("Haiku did not answer, so nobody checked this"), .quiet)]
+        case .unavailable: [Fact(t("Check"), t("%@ did not answer, so nobody checked this", Integration.checkers(of: [caller.agent])), .quiet)]
         case .doubt(let why): [Fact(t("Check"), warning(why.isEmpty ? t("This may not fit the task") : why))]
         }
     }

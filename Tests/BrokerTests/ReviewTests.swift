@@ -10,13 +10,15 @@ private struct FakeReviewer: Reviewer {
 }
 
 /// Stands in for Claude Code: keeps what it was given and runs `script`.
-private func haiku(_ script: String, isOn: Bool = true, patience: TimeInterval = 20) throws -> (reviewer: HaikuReviewer, folder: String) {
+private func haiku(_ script: String, isOn: Bool = true, patience: TimeInterval = 20) throws -> (reviewer: ModelReviewer, folder: String) {
     let folder = NSTemporaryDirectory() + "review-\(UUID().uuidString)"
     try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
     let program = folder + "/claude"
     try "#!/bin/sh\nprintf '%s\\n' \"$@\" > arguments\ncat > input\n\(script)\n".write(toFile: program, atomically: true, encoding: .utf8)
     try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: program)
-    return (HaikuReviewer(isOn: { isOn }, program: { program }, folder: folder, language: "en", patience: patience), folder)
+    var model = CheckingModel.haiku(program: { program })
+    model.patience = patience
+    return (ModelReviewer(isOn: { isOn }, models: [caller.agent: model], folder: folder, language: "en"), folder)
 }
 
 @Suite struct Reviews {
@@ -58,7 +60,30 @@ private func haiku(_ script: String, isOn: Bool = true, patience: TimeInterval =
         let started = Date()
         #expect(slow.review(request, cancelled: { false }) == .unavailable)
         #expect(Date().timeIntervalSince(started) < 20)
-        #expect(HaikuReviewer(isOn: { true }, program: { nil }, folder: "/", language: "en").review(request, cancelled: { false }) == .unavailable)
+        for models in [[:], [caller.agent: CheckingModel.haiku(program: { nil })], ["Another agent": .haiku(program: { "/usr/bin/true" })]] {
+            #expect(ModelReviewer(isOn: { true }, models: models, folder: "/", language: "en").review(request, cancelled: { false }) == .unavailable)
+        }
+    }
+
+    @Test func readsWhatCodexPrints() {
+        let output = """
+            {"type":"thread.started","thread_id":"1"}
+            {"type":"item.completed","item":{"type":"reasoning","text":"{}"}}
+            {"type":"item.completed","item":{"type":"agent_message","text":"{\\"warn\\":true,\\"why\\":\\"Odd\\"}"}}
+            {"type":"turn.completed","usage":{}}
+            """
+        let answer = CheckingModel.luna(program: { nil }, home: "/nowhere").answer(Data(output.utf8))
+        #expect(answer.map(ModelReviewer.read) == .doubt("Odd"))
+    }
+
+    @Test func takesTheNewestLunaCodexOffers() throws {
+        let home = NSTemporaryDirectory() + "luna-\(UUID().uuidString)"
+        defer { try? FileManager.default.removeItem(atPath: home) }
+        #expect(CheckingModel.newestLuna(home: home) == ("gpt-6-luna", "GPT-6-Luna"))
+        try FileManager.default.createDirectory(atPath: home + "/.codex", withIntermediateDirectories: true)
+        try #"{"models":[{"slug":"gpt-8-luna","visibility":"hide"},{"slug":"gpt-7-sol","visibility":"list"},{"slug":"gpt-7-luna","display_name":"GPT-7-Luna","visibility":"list"},{"slug":"gpt-6-luna","visibility":"list"}]}"#
+            .write(toFile: home + "/.codex/models_cache.json", atomically: true, encoding: .utf8)
+        #expect(CheckingModel.newestLuna(home: home) == ("gpt-7-luna", "GPT-7-Luna"))
     }
 
     @Test func nothingRunsWhenItIsOff() throws {

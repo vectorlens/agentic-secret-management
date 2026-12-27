@@ -48,7 +48,6 @@ final class Setup: ObservableObject {
     private let isChromeConnected: () -> Bool
     /// Why Chrome was not let in.
     private let chromeRefusal: () -> String?
-    let isChromeReadable = BrowserFiles.letsScriptsIn
     private let started = Date()
     private var timer: Timer?
 
@@ -61,12 +60,13 @@ final class Setup: ObservableObject {
     }
 
     /// For samples of the window.
-    init(sample: Step, isOpened: Bool = false) {
+    init(sample: Step, isOpened: Bool = false, connected agents: Set<String> = []) {
         (journal, isChromeConnected, chromeRefusal, connect) = (try! Journal(folder: NSTemporaryDirectory() + "agentic-secret-management-sample"), { false }, { nil }, { _, _ in })
         access = Access(admits: { _ in false }, admit: { _ in }, disconnect: { _ in })
         account = "Acme"
         if sample.rawValue > 0 { vaults = 12 }
         if sample.rawValue > 1 { connected = ["Claude"] }
+        if !agents.isEmpty { (connected, opened) = (agents, .agents) }
         hasChrome = sample.rawValue > 2
         isChromeOpened = isOpened
     }
