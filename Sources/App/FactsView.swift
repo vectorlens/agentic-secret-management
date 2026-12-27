@@ -22,7 +22,7 @@ struct Fact {
     static func check(_ review: Review?, _ caller: Caller) -> [Fact] {
         switch review {
         case nil, .fits: []
-        case .unavailable: [Fact(t("Check"), t("%@ did not answer, so nobody checked this", Integration.checkers(of: [caller.agent])), .quiet)]
+        case .unavailable: [Fact(t("Check"), Integration.checkers(of: [caller.agent]).map { t("%@ did not answer, so nobody checked this", $0) } ?? t("%@ has no model for this, so nobody checked it", caller.agent), .quiet)]
         case .doubt(let why): [Fact(t("Check"), warning(why.isEmpty ? t("This may not fit the task") : why))]
         }
     }

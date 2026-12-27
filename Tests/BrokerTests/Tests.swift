@@ -224,6 +224,44 @@ func question(_ items: ItemName..., from who: Caller = caller) -> Question { Que
     func findOurEntry(_ settings: String, _ isThere: Bool) { #expect(hasCodexEntry(settings, command: "/App/agentic-secret-management") == isThere) }
 }
 
+@Suite struct Antigravity {
+    let command = "/App/agentic-secret-management"
+
+    @Test func addsAndRemovesOnlyOurEntry() throws {
+        let others = #"{"mcpServers":{"other":{"command":"npx","env":{"KEY":"x/y"}}},"more":1}"#
+        for settings in ["", "\n", "{}", others] {
+            let before = Data(settings.utf8)
+            #expect(!AntigravitySettings.hasEntry(before, command: command))
+            let added = try AntigravitySettings.changed(before, command: command)
+            #expect(AntigravitySettings.hasEntry(added, command: command))
+            #expect(!AntigravitySettings.hasEntry(added, command: "/Old/agentic-secret-management"))
+            let removed = try AntigravitySettings.changed(added, command: nil)
+            #expect(!AntigravitySettings.hasEntry(removed, command: command))
+            if settings == others { #expect(try JSONSerialization.jsonObject(with: removed) as? NSDictionary == JSONSerialization.jsonObject(with: before) as? NSDictionary) }
+        }
+    }
+
+    @Test(arguments: ["{", "[]", #"{"mcpServers":[]}"#, "// a comment\n{}"])
+    func leavesAFileItCannotReadAlone(_ settings: String) {
+        #expect(throws: AntigravitySettings.Unreadable.self) { try AntigravitySettings.changed(Data(settings.utf8), command: command) }
+    }
+
+    @Test func consentForAllItsConversationsIsShortUnlessThePersonWantsMore() {
+        var other = caller
+        other.agent = "Antigravity"
+        let item = ItemName(id: "i", title: "I", vault: VaultName(id: "v", name: "V"))
+        let asked = Question(caller: other, action: .access, items: [item])
+        #expect(asked.periods(.items) == [.hours(1), .session, .hours(8)])
+        #expect(asked.usualPeriod == .hours(1))
+        #expect(Question(caller: caller, action: .access, items: [item]).usualPeriod == .session)
+    }
+
+    @Test func aSwitchedOffEntryDoesNotCount() {
+        let off = #"{"mcpServers":{"agentic-secret-management":{"command":"/App/agentic-secret-management","disabled":true}}}"#
+        #expect(!AntigravitySettings.hasEntry(Data(off.utf8), command: command))
+    }
+}
+
 @Suite struct Text {
     func masked(_ secrets: [String], _ parts: String...) -> String {
         var masker = Masker(secrets: secrets)

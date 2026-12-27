@@ -38,7 +38,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
     private let gate = Gate(
         approver: ApprovalWindow(),
         reviewer: ModelReviewer(
-            isOn: { Settings.load().checksRequests == true }, models: Dictionary(uniqueKeysWithValues: Integration.all.map { ($0.agent, $0.checker) }), folder: folder.path,
+            isOn: { Settings.load().checksRequests == true }, models: Dictionary(uniqueKeysWithValues: Integration.all.compactMap { each in each.checker.map { (each.agent, $0) } }), folder: folder.path,
             language: Bundle.main.preferredLocalizations.first ?? "en"))
     private let admission = Admission(Settings.load().agents ?? [])
     private var menu: MenuBar!

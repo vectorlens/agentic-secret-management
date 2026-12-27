@@ -126,6 +126,12 @@
 "Only the agents you connect here can ask for your passwords and keys. Every other program is turned away." = "O hasła i klucze mogą prosić tylko agenci, których tu połączysz. Każdy inny program zostanie odrzucony.";
 "terminal and the Claude app" = "terminal i aplikacja Claude";
 "terminal and the ChatGPT app" = "terminal i aplikacja ChatGPT";
+"If %@ is open, quit it and open it again once." = "Jeśli %@ jest otwarte, zamknij je i otwórz jeszcze raz.";
+"the desktop app" = "aplikacja na komputerze";
+"%@ has no model for this, so nobody checked it" = "%@ nie ma do tego modelu, prośba nie jest sprawdzona";
+"%@ has something else in %@. Correct the file, then try again." = "%@ ma w pliku %@ coś innego. Popraw plik i spróbuj ponownie.";
+"%@ cannot be changed." = "Nie można zmienić pliku %@.";
+"Until %@ quits" = "Do zamknięcia %@";
 "Disconnect" = "Odłącz";
 "Get %@" = "Pobierz %@";
 "New conversations will have it; ones that are open now will not. Disconnecting works at once." = "Połączenie zobaczą nowe rozmowy, otwarte teraz nie. Odłączenie działa od razu.";

@@ -170,7 +170,7 @@ private struct StepView: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(integration.title).fontWeight(.medium)
-                    Text(integration.agent == "Codex" ? t("terminal and the ChatGPT app") : t("terminal and the Claude app")).font(.callout).foregroundStyle(.secondary)
+                    Text(integration.place).font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if setup.agentInProgress == integration.agent { Waiting(t("A few seconds")) }
@@ -183,6 +183,9 @@ private struct StepView: View {
                     MainButton(t("Connect"), isMain: isCurrent && integration.agent == Integration.all[0].agent) { setup.connect(integration) }.disabled(setup.agentInProgress != nil)
                 }
             }
+            if integration.needsRestart, setup.connected.contains(integration.agent) {
+                Text(t("If %@ is open, quit it and open it again once.", integration.title)).font(.callout).foregroundStyle(.secondary)
+            }
             if setup.withoutTools.contains(integration.agent), setup.agentInProgress == nil {
                 Problem(t("%@ may still ask, but its settings no longer have the tools.", integration.title))
             }
@@ -191,11 +194,13 @@ private struct StepView: View {
                 Link(t("Get %@", integration.title), destination: integration.website)
             }
         }
-        Toggle(isOn: $setup.checksRequests) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(t("Check every request with %@ first", Integration.checkers(of: setup.connected)))
-                Text(t("A request that does not fit the task gets a yellow triangle. The model of the agent that asks gets the request’s details and your last message, never a secret."))
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        if let checkers = Integration.checkers(of: setup.connected) {
+            Toggle(isOn: $setup.checksRequests) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(t("Check every request with %@ first", checkers))
+                    Text(t("A request that does not fit the task gets a yellow triangle. The model of the agent that asks gets the request’s details and your last message, never a secret."))
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         Text(t("New conversations will have it; ones that are open now will not. Disconnecting works at once."))

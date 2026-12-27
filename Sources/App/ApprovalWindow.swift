@@ -62,7 +62,7 @@ final class ApprovalWindow: Approver {
     /// Shown by macOS after the app's name and "is trying to".
     private static func reason(_ question: Question, _ choice: ConsentChoice) -> String {
         let what = choice.breadth == .items ? names(question.items.map(\.title), limit: 3) : choice.scopeTitle
-        return t("allow access: %@ (%@)", what, title(choice.period))
+        return t("allow access: %@ (%@)", what, title(choice.period, question.caller))
     }
 
     static func window(for question: Question) -> (NSAlert, ConsentChoice) {
@@ -146,15 +146,15 @@ final class ConsentChoice: NSObject {
     @objc private func scopeChanged() {
         offered = question.periods(breadth)
         periods.removeAllItems()
-        periods.addItems(withTitles: offered.map(title))
-        periods.selectItem(at: offered.firstIndex(of: .session) ?? 0)
+        periods.addItems(withTitles: offered.map { title($0, question.caller) })
+        periods.selectItem(at: offered.firstIndex(of: question.usualPeriod) ?? 0)
     }
 }
 
-private func title(_ period: Period) -> String {
+private func title(_ period: Period, _ caller: Caller) -> String {
     switch period {
     case .once: t("This one time")
-    case .session: t("Until the session ends")
+    case .session: caller.sharesItsProcess ? t("Until %@ quits", caller.agent) : t("Until the session ends")
     case .hours(1): t("One hour")
     case .hours(let count): t("%d hours", count)
     }
