@@ -126,7 +126,7 @@ export type Site = {
 
 export const startSite = async (): Promise<Site> => {
   const submissions: Site["submissions"] = [];
-  const accepts: Record<string, (form: Record<string, string>) => string> = {
+  const accepts = new Map<string, (form: Record<string, string>) => string>(Object.entries({
     "/login": (form) => (form["password"] === PASSWORD ? "/account" : "/login"),
     "/two-step/password": () => "/two-step/password",
     "/two-step/otp": (form) => (form["password"] === PASSWORD ? "/two-step/otp" : "/two-step"),
@@ -141,7 +141,7 @@ export const startSite = async (): Promise<Site> => {
     "/2fa/access": (form) => (form["password"] === PASSWORD ? "/2fa/guided" : "/2fa/access"),
     "/2fa/disable": () => "/account",
     "/2fa/done": () => "/account",
-  };
+  }));
   const port = (): number => (server.address() as AddressInfo).port;
   const sessionCookie = (): string => `session-${port()}`;
   const server = createServer(async (request, response) => {
@@ -153,7 +153,9 @@ export const startSite = async (): Promise<Site> => {
       const form = Object.fromEntries([...new Set(fields.keys())].map((key) => [key, fields.getAll(key).join("")]));
       if (path === "/register") form["repeat"] = fields.get("repeat") ?? "";
       submissions.push({ path, form });
-      const next = accepts[path]!(form);
+      const accept = accepts.get(path);
+      if (typeof accept !== "function") return response.writeHead(404).end();
+      const next = accept(form);
       response.writeHead(303, { location: next, ...(next === "/account" && { "set-cookie": `${sessionCookie()}=ok; HttpOnly` }) });
       return response.end();
     }
