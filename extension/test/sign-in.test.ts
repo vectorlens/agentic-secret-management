@@ -51,17 +51,22 @@ describe("signing in", { concurrency: 5 }, () => {
     }));
   }
 
-  for (const path of ["/get-form", "/confirm-code"]) {
-    test(`leaves ${path} to the person instead of sending a secret`, withSite(async (site) => {
-      const { outcome } = signIn(`${site.origin}${path}`, { otp: OTP });
-      const window = await shared.browser.window(`${site.origin}${path}`);
-      await sleep(2_500);
-      assert.equal(window.url(), `${site.origin}${path}`);
-      assert.deepEqual(site.submissions, []);
-      if (path === "/confirm-code") assert.equal(await window.inputValue("[name=digit]"), "");
-      else assert.equal(await window.inputValue("[name=password]"), PASSWORD);
-      await window.close();
-      assert.deepEqual(await outcome, { status: "cancelled" });
+  test("leaves a form that would put the password in the address to the person", withSite(async (site) => {
+    const { outcome } = signIn(`${site.origin}/get-form`);
+    const window = await shared.browser.window(`${site.origin}/get-form`);
+    await sleep(2_500);
+    assert.equal(window.url(), `${site.origin}/get-form`);
+    assert.deepEqual(site.submissions, []);
+    assert.equal(await window.inputValue("[name=password]"), PASSWORD);
+    await window.close();
+    assert.deepEqual(await outcome, { status: "cancelled" });
+  }));
+
+  for (const path of ["/confirm-code", "/sudo"]) {
+    test(`does not ask for the code alone on ${path}`, withSite(async (site) => {
+      const { outcome, requests } = signIn(`${site.origin}${path}`, { otp: OTP });
+      assert.deepEqual(await outcome, { status: "code_only" });
+      assert.deepEqual([requests, site.submissions], [[], []]);
     }));
   }
 
@@ -95,6 +100,57 @@ describe("signing in", { concurrency: 5 }, () => {
     await staysOpen(outcome);
     await window.click("text=Już kliknięte");
     assert.deepEqual(await outcome, { status: "submitted", page: `${new URL(site.origin).host}/account` });
+  }));
+});
+
+describe("confirming who is there", { concurrency: 5 }, () => {
+  const confirm = (url: string, secrets: Consent["secrets"] = { password: PASSWORD, otp: OTP }) =>
+    shared.app.run({ mode: "confirm", url }, { sites: [new URL(url).origin], secrets });
+  const done = (origin: string) => ({ status: "submitted", page: `${new URL(origin).host}/account` });
+
+  for (const [path, sent] of [
+    ["/sudo", [{ path: "/sudo", form: { app_otp: OTP } }]],
+    ["/confirm-code", [{ path: "/two-step/done", form: { digit: OTP } }]],
+    ["/sudo/password", [{ path: "/sudo/password", form: { password: PASSWORD } }, { path: "/sudo", form: { app_otp: OTP } }]],
+  ] as const) {
+    test(`types what ${path} asks for, once`, withSite(async (site) => {
+      assert.deepEqual(await confirm(`${site.origin}${path}`).outcome, done(site.origin));
+      assert.deepEqual(site.submissions, sent);
+      assert.ok(!shared.browser.hasWindow(site.origin), "the window stayed open");
+    }));
+  }
+
+  for (const [path, outcome] of [
+    ["/login", { status: "failed", message: "This page asks to sign in. Use login" }],
+    ["/account", { status: "nothing_to_confirm" }],
+    ["/foreign-code", { status: "site_mismatch", origin: "https://collector.example.net" }],
+  ] as const) {
+    test(`sends nothing on ${path}`, withSite(async (site) => {
+      assert.deepEqual(await confirm(`${site.origin}${path}`).outcome, outcome);
+      assert.deepEqual(site.submissions, []);
+    }));
+  }
+
+  test("does not send a second code after the site refused the first", withSite(async (site) => {
+    assert.deepEqual(await confirm(`${site.origin}/sudo`, { otp: "000000" }).outcome, { status: "rejected" });
+    assert.equal(site.submissions.length, 1);
+  }));
+
+  test("leaves the window to the person when no code is saved", withSite(async (site) => {
+    const { outcome } = confirm(`${site.origin}/sudo`, { password: PASSWORD });
+    const window = await shared.browser.window(`${site.origin}/sudo`);
+    await staysOpen(outcome);
+    await window.fill("[name=app_otp]", OTP);
+    await window.click("text=Verify");
+    assert.deepEqual(await outcome, done(site.origin));
+  }));
+
+  test("types the code once the person has chosen it over a passkey", withSite(async (site) => {
+    const { outcome } = confirm(`${site.origin}/sudo/passkey`);
+    const window = await shared.browser.window(`${site.origin}/sudo/passkey`);
+    await staysOpen(outcome);
+    await window.click("text=Use a code");
+    assert.deepEqual(await outcome, done(site.origin));
   }));
 });
 

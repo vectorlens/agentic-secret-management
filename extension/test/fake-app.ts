@@ -35,7 +35,7 @@ export type Run = {
   answer: (request: Request) => void;
 };
 
-type OpenTask = Run & { consent: Consent; finish: (outcome: Outcome) => void };
+type OpenTask = Run & { mode: Task["mode"]; consent: Consent; finish: (outcome: Outcome) => void };
 
 export const HELLO: AppToExtension = { type: "hello", protocol: 1 };
 const REFUSED: Verdict = { ok: false, declined: false, message: "Not allowed here" };
@@ -74,14 +74,15 @@ export const startFakeApp = async (socket: string, greeting: (time: number) => A
   const send = (message: AppToExtension): void => void current()?.socket.write(frame(message));
 
   const secretFor = (
-    { consent, saved, requests }: OpenTask,
+    { mode, consent, saved, requests }: OpenTask,
     { kind, origin, submitsTo }: Extract<Request, { type: "needSecret" }>,
   ): SecretAnswer => {
     const wrong = [origin, submitsTo].find((address) => !consent.sites.includes(address));
     if (wrong !== undefined) return { status: "site_mismatch", address: wrong };
     const asked = (wanted: SecretKind) => requests.filter((one) => one.type === "needSecret" && one.kind === wanted).length;
     const isNewCode = saved.some((one) => "twoFactor" in one) && asked("otp") === 1;
-    if (kind === "otp" && asked("password") === 0 && !isNewCode) return { status: "absent" };
+    if (mode === "confirm" && (kind === "username" || asked(kind) > 1)) return { status: "absent" };
+    if (kind === "otp" && mode !== "confirm" && asked("password") === 0 && !isNewCode) return { status: "absent" };
     const value = consent.secrets?.[kind];
     return value === undefined ? { status: "absent" } : { status: "value", value };
   };
@@ -148,6 +149,7 @@ export const startFakeApp = async (socket: string, greeting: (time: number) => A
         outcome,
         saved: [],
         requests: [],
+        mode: task.mode,
         consent,
         finish: resolve,
         answer: (request) => answer({ ...open, consent: { ...consent, instead: () => undefined } }, request),

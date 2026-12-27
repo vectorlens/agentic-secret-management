@@ -14,6 +14,8 @@ public enum Request: Codable {
 /// What the browser extension does for an agent. Each is a task of its own that the person approves once.
 public enum SiteRequest: Codable {
     case login(SitePage, account: String?)
+    /// The site asks an account that is already signed in who is there.
+    case confirmIdentity(SitePage, account: String?)
     case createAccount(SitePage, title: String, SignupProfile)
     case saveSecret(SitePage, clicks: [String], prefix: String?, item: ItemQuery, field: String)
     case enableTwoFactor(SitePage, account: String?, clicks: [String], finishClicks: [String])

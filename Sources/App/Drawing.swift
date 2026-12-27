@@ -31,6 +31,7 @@ func drawWindows(into folder: String) {
     }
     for (name, question) in [
         ("login", site(.login, [], [("Shop panel (anna@example.com)", "Work")], suggested: 0)),
+        ("confirm", site(.confirmIdentity, [.types], [("Shop panel (anna@example.com)", "Work")], suggested: 0)),
         ("accounts", site(.login, [], [("Shop panel (anna@example.com)", "Work"), ("Shop panel (office@example.com)", "Work")], suggested: nil)),
         ("signup", site(.createAccount, [.username("anna@example.com"), .personal(["Anna", "Example Ltd"])], [("Shop panel", "Work"), ("Shop panel", "Personal")], suggested: 1)),
         ("key", site(.saveSecret, [.clicks(["Create token", "Confirm"]), .overwrites("token")], [("Shop panel", "Work")], suggested: 0)),

@@ -2,7 +2,7 @@ import Foundation
 
 public enum Action: String, Codable {
     case search, show, access, read, run
-    case login, createAccount, saveSecret, enableTwoFactor, saveRecoveryCodes
+    case login, confirmIdentity, createAccount, saveSecret, enableTwoFactor, saveRecoveryCodes
 }
 
 public struct Question {

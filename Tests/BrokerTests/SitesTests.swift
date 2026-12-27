@@ -304,6 +304,20 @@ private let key: JSON = "sk-test-0123456789abcdef"
         #expect(try browsing.finish(task, ["status": "two_factor_on", "recovery_codes": "saved", "codes_file": "left"])["codes_file"] == "left")
     }
 
+    @Test func oneApprovalConfirmsOneThing() throws {
+        let browsing = try Browsing(.chosen("shop"))
+        let task = try browsing.start(.confirmIdentity(page, account: nil)).id
+        #expect(browsing.link.first { $0["type"] == "start" }?["mode"] == "confirm")
+        #expect(browsing.asked.first?.kind == .confirmIdentity && browsing.asked.first?.address == "example.com/login")
+        #expect(browsing.secret(task, "username") == "absent")
+        #expect(browsing.secret(task, "otp", to: "https://evil.net") == "site_mismatch")
+        #expect(browsing.secret(task, "otp") == "value")
+        #expect(browsing.secret(task, "otp") == "absent")
+        #expect(browsing.secret(task, "password") == "value")
+        #expect(browsing.secret(task, "password") == "absent")
+        #expect(try browsing.finish(task, ["status": "nothing_to_confirm"]) == ["status": "nothing_to_confirm"])
+    }
+
     @Test func recoveryCodesMayNeedThePasswordOnce() throws {
         let browsing = try Browsing(.chosen("shop"))
         let task = try browsing.start(.saveRecoveryCodes(page, account: nil, clicks: [])).id

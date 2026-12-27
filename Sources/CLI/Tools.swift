@@ -9,7 +9,7 @@ enum Tools {
         For a command, find the items, ask for access to all of them at once, then run:
         \(command) run --secret NAME=op://vault/item/field -- <command>
         The secret is in the variable NAME for that command and hidden in its output.
-        On a website, login signs in, create_account registers, save_secret creates an API key and saves it, and enable_two_factor turns on \
+        On a website, login signs in, confirm_identity answers a site that asks again for the two-factor code or the password, create_account registers, save_secret creates an API key and saves it, and enable_two_factor turns on \
         two-factor codes. They work in a window of the person's Chrome that you cannot see, and your own tabs in that profile are signed in afterwards.
         The person approves on this Mac. If they refuse, talk to them instead of trying another way.
         """
@@ -55,6 +55,13 @@ enum Tools {
             """
             Sign the person's Chrome in to a website with a login from 1Password. They approve on this Mac and the form is filled in a separate \
             window you cannot see. You get a status, never the password.
+            """, ["account": account]),
+        site(
+            "confirm_identity", "Confirm on a website that it is the person",
+            """
+            For a page that asks an account that is already signed in to confirm who is there, with a two-factor code or the password, for example \
+            GitHub's "Confirm access". Opens the url in its own window, types what the site asks for once and sends it. Afterwards load the page again \
+            in your own tab. Say in the reason what is being confirmed. Use login when nobody is signed in.
             """, ["account": account]),
         site(
             "create_account", "Create an account on a website",
@@ -143,6 +150,8 @@ enum Tools {
         "awaiting_approval": "The person has not answered the approval window yet. Call wait with this task_id.",
         "in_progress": "The window is still open and may need the person, for example for a code from an email or a CAPTCHA. Tell them, then call wait with this task_id.",
         "submitted": "The form was sent and the site moved on to this page. That does not prove anyone is signed in: reload your own tab and check. For a new account, call confirm_account once you saw that it works.",
+        "nothing_to_confirm": "The page did not ask who is there. Load it again in your own tab. If it still asks there, pass the address of a page that asks as soon as it is opened.",
+        "code_only": "This page asks a signed-in account to confirm who is there. Use confirm_identity with the same url.",
         "account_confirmed": "The login is no longer marked as unconfirmed in 1Password.",
         "rejected": "The site refused the saved login. Tell the person; do not retry.",
         "cancelled": "The person closed the window. Do not retry unless they ask.",
@@ -211,6 +220,7 @@ enum Tools {
         let account = arguments["account"]?.string
         switch name {
         case "login": return .login(try page(), account: account)
+        case "confirm_identity": return .confirmIdentity(try page(), account: account)
         case "create_account":
             let profile = SignupProfile(
                 username: try needed("username"), email: arguments["email"]?.string, firstName: arguments["first_name"]?.string,

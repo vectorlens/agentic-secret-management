@@ -19,6 +19,9 @@ export type Outcome =
   /** Sent, and the site moved on to `page`. Whether it signed anyone in is for the agent to check. */
   | { status: "submitted"; page: string }
   | { status: "rejected" }
+  /** `login` was opened on a page that asks a signed-in account for a code alone. */
+  | { status: "code_only" }
+  | { status: "nothing_to_confirm" }
   | { status: "cancelled" }
   | { status: "timed_out" }
   | { status: "site_mismatch"; origin: string }
@@ -32,6 +35,7 @@ export type Outcome =
 
 export type Start =
   | { type: "start"; taskId: string; mode: "login"; url: string }
+  | { type: "start"; taskId: string; mode: "confirm"; url: string }
   | { type: "start"; taskId: string; mode: "signup"; url: string; profile: SignupProfile }
   | { type: "start"; taskId: string; mode: "save"; url: string; clicks: string[]; prefix?: string | null }
   | { type: "start"; taskId: string; mode: "twoFactor"; url: string; clicks: string[]; finishClicks: string[] }

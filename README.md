@@ -24,7 +24,7 @@ agentic-secret-management show "op://Development/Stripe key" # fields without va
 agentic-secret-management run --secret KEY="op://Development/Stripe key/credential" -- ./deploy.sh
 ```
 
-With the Chrome extension, an agent can also ask to be signed in to a website, to create an account, to save a new API key or to turn on two-factor codes. The password is typed in a window outside the agent's reach, and only on the site saved in 1Password.
+With the Chrome extension, an agent can also ask to be signed in to a website, also with a two-factor code, to answer a site that asks again who is there, to create an account, to save a new API key or to turn on two-factor codes. The password is typed in a window outside the agent's reach, and only on the site saved in 1Password.
 
 You approve items or whole vaults once, for a while or until the agent's session ends; all of 1Password for an hour at most. Consents live in memory only.
 
@@ -65,6 +65,7 @@ Connected agents learn from the MCP server when and how to use it. To make it a 
 | `show_item` | Lists an item's fields, without values | no |
 | `request_access` | Asks to use one or more items, with a reason you see in the window | yes |
 | `login`, `create_account` | Signs in or signs up on a website, in Chrome | yes |
+| `confirm_identity` | Types the two-factor code or the password when a website asks again who is there | yes |
 | `save_secret` | Creates an API key on a website and saves it in 1Password | yes |
 | `enable_two_factor`, `save_recovery_codes` | Saves two-factor codes in 1Password | yes |
 | `confirm_account`, `wait` | Finish or wait for one of the above | no |

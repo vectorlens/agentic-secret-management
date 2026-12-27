@@ -8,6 +8,8 @@ const POLL_MS = 500;
 const SETTLED_POLLS = 4;
 /** The same when the form vanished without another page loading, which is just as often a pause. */
 const SETTLED_IN_PLACE_POLLS = 10;
+/** How long a page may take to show what it asks for. */
+const NOTHING_ASKED_POLLS = 16;
 const LOGIN_UNATTENDED_MS = 20_000;
 const USER_DEADLINE_MS = 10 * 60_000;
 
@@ -53,6 +55,7 @@ export const logIn = (url: string, askSecret: AskSecret, ended: AbortSignal): Pr
     let settled = 0;
     let page = "";
     let passwordPage: string | undefined;
+    let codeOnly = 0;
 
     while (Date.now() - start < USER_DEADLINE_MS) {
       await sleep(POLL_MS);
@@ -85,6 +88,11 @@ export const logIn = (url: string, askSecret: AskSecret, ended: AbortSignal): Pr
       }
       settled = 0;
       const { frame, fields } = found;
+      if (fields.otp && !fields.password && !fields.username && !passwordSent && !typed) {
+        // The sign-in form may still be on its way.
+        if (++codeOnly >= SETTLED_IN_PLACE_POLLS) return { status: "code_only" };
+        continue;
+      }
 
       const passwordDocument = used.get("password");
       if (fields.password && passwordDocument !== undefined && passwordDocument !== frame.documentId) {
@@ -111,6 +119,73 @@ export const logIn = (url: string, askSecret: AskSecret, ended: AbortSignal): Pr
         handedToUser = true;
         await window.focus();
       }
+    }
+    return { status: "timed_out" };
+  });
+
+/** For a page that asks a signed-in account who is there. Types the code and the password at most once each. */
+export const confirmIdentity = (url: string, askSecret: AskSecret, ended: AbortSignal): Promise<Outcome> =>
+  withWindow(url, false, ended, async (window) => {
+    const deadline = Date.now() + USER_DEADLINE_MS;
+    const used = new Map<SecretKind, string>();
+    let typed = false;
+    let leftToPerson = false;
+    let quiet = 0;
+    let sentFrom: string | undefined;
+    let page = "";
+    const leave = async (): Promise<void> => {
+      if (!leftToPerson) await window.focus();
+      leftToPerson = true;
+    };
+
+    while (Date.now() < deadline) {
+      await sleep(POLL_MS);
+      if (!(await window.exists())) return page ? { status: "submitted", page } : { status: "cancelled" };
+      if (!(await window.isLoaded())) continue;
+
+      const found = await findLoginFields(window);
+      if (!found || (!found.fields.password && !found.fields.otp)) {
+        if (await waitsForPerson(window)) {
+          quiet = 0;
+          // Some sites offer a passkey or their own app first.
+          await leave();
+          continue;
+        }
+        quiet += 1;
+        if (!typed && !leftToPerson) {
+          if (quiet >= NOTHING_ASKED_POLLS) return { status: "nothing_to_confirm" };
+          continue;
+        }
+        page = await window.place();
+        const [mainFrame] = await window.frames();
+        const movedOn = mainFrame !== undefined && mainFrame.documentId !== sentFrom;
+        if (quiet >= (movedOn ? SETTLED_POLLS : SETTLED_IN_PLACE_POLLS)) return { status: "submitted", page };
+        continue;
+      }
+      quiet = 0;
+      const { frame, fields } = found;
+      if (fields.password && fields.username) return { status: "failed", message: "This page asks to sign in. Use login" };
+
+      const asked = (["password", "otp"] as const).filter((kind) => fields[kind]);
+      if (asked.some((kind) => used.has(kind) && used.get(kind) !== frame.documentId) && !leftToPerson) return { status: "rejected" };
+      const wanted = asked.filter((kind) => !used.has(kind));
+      if (wanted.length === 0) continue;
+
+      const values: LoginValues = {};
+      for (const kind of wanted) {
+        const answer = await askSecret(kind, frame.origin, kind === "otp" ? fields.codeSubmitsTo : fields.submitsTo);
+        if (answer.status === "site_mismatch") return { status: "site_mismatch", origin: answer.address };
+        if (answer.status === "failed" && !typed) return answer;
+        used.set(kind, frame.documentId);
+        if (answer.status === "value") values[kind] = answer.value;
+      }
+      if (Object.keys(values).length === 0) {
+        await leave();
+        continue;
+      }
+      typed = true;
+      sentFrom = (await window.frames())[0]?.documentId;
+      if (!(await window.run(frame, (filled) => globalThis.agenticSecrets!.fillLogin(filled), values))) await leave();
     }
     return { status: "timed_out" };
   });
