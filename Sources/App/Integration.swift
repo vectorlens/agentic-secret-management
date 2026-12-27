@@ -1,3 +1,4 @@
+import Broker
 import Foundation
 import Shared
 
@@ -27,7 +28,16 @@ final class Integration {
 
     static let all = [claude, codex]
 
-    static let claude = Integration(
+    /// The small model that checks this agent's requests.
+    var checker: CheckingModel { agent == "Codex" ? .luna(program: find, home: home) : .haiku(program: find) }
+
+    /// The models that check requests while these agents are connected; all of them while none is.
+    static func checkers(of connected: Set<String>) -> String {
+        let used = all.filter { connected.isEmpty || connected.contains($0.agent) }
+        return used.map(\.checker.name).joined(separator: t(" or "))
+    }
+
+    private static let claude = Integration(
         agent: "Claude", title: "Claude Code", website: "https://claude.com/product/claude-code", settings: "/.claude.json",
         hasEntry: { data in
             let read = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
@@ -76,7 +86,7 @@ final class Integration {
         if readsEntry() { throw Problem(message: t("%@ answered: %@", title, String(output.suffix(200)))) }
     }
 
-    func find() -> String? {
+    private func find() -> String? {
         let usual = ["\(home)/.local/bin/", "/opt/homebrew/bin/", "/usr/local/bin/"].map { $0 + program }
         if let found = (usual + bundled()).first(where: Self.isProgram) { return found }
         // Installed in a place only the person's shell knows.

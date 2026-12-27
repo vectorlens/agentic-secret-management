@@ -119,7 +119,7 @@
 "If that does not work, click **Load unpacked** there and drop the icon into the window that opens." = "Jeśli to nie zadziała, kliknij tam **Załaduj rozpakowane** i upuść ikonę w oknie, które się otworzy.";
 "Also saves" = "Zapisze też";
 "%@, if the page shows them; they replace earlier ones" = "%@, jeśli strona je pokaże; zastąpią wcześniejsze";
-"Chrome lets other programs on this Mac look into its pages, so an agent could also read a password being typed there. To stop that, turn off View > Developer > Allow JavaScript from Apple Events in Chrome." = "Chrome pozwala innym programom na tym Macu zaglądać do swoich stron, więc agent mógłby odczytać wpisywane tam hasło. Żeby to zablokować, wyłącz w menu Chrome: Widok > Deweloper > Zezwól na kod JavaScript z Apple Events.";
+"In Chrome’s menu, keep **View > Developer > Allow JavaScript from Apple Events** off, so that no other program can look into its pages." = "W menu Chrome zostaw wyłączone **Widok > Deweloper > Zezwól na kod JavaScript z Apple Events**, żeby żaden inny program nie zaglądał do jego stron.";
 "typed once, if the site asks for it again" = "wpisane raz, jeśli strona znów o nie zapyta";
 "recovery codes" = "kody odzyskiwania";
 "Connect your agents" = "Połącz agentów";
@@ -137,8 +137,9 @@
 "%@ may still ask, but its settings no longer have the tools." = "%@ nadal może prosić, ale w jego ustawieniach nie ma już narzędzi.";
 "Check" = "Ocena";
 "Warning" = "Ostrzeżenie";
-"Haiku did not answer, so nobody checked this" = "Haiku nie odpowiedział, prośba nie jest sprawdzona";
+"%@ did not answer, so nobody checked this" = "%@: brak odpowiedzi, prośba nie jest sprawdzona";
 "This may not fit the task" = "To może nie pasować do zadania";
-"Check Requests with Claude Haiku" = "Sprawdzaj prośby przez Claude Haiku";
-"Check every request with Claude Haiku first" = "Najpierw sprawdzaj każdą prośbę przez Claude Haiku";
-"A request that does not fit the task gets a yellow triangle. Haiku gets the request’s details and your last message, never a secret, through your Claude Code." = "Prośba, która nie pasuje do zadania, dostaje żółty trójkąt. Haiku dostaje szczegóły prośby i Twoją ostatnią wiadomość, nigdy sekret, przez Twój Claude Code.";
+"Check Requests with %@" = "Sprawdzaj prośby przez %@";
+"Check every request with %@ first" = "Najpierw sprawdzaj każdą prośbę przez %@";
+" or " = " albo ";
+"A request that does not fit the task gets a yellow triangle. The model of the agent that asks gets the request’s details and your last message, never a secret." = "Prośba, która nie pasuje do zadania, dostaje żółty trójkąt. Model agenta, który pyta, dostaje szczegóły prośby i Twoją ostatnią wiadomość, nigdy sekret.";

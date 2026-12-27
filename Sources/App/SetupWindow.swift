@@ -193,8 +193,8 @@ private struct StepView: View {
         }
         Toggle(isOn: $setup.checksRequests) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(t("Check every request with Claude Haiku first"))
-                Text(t("A request that does not fit the task gets a yellow triangle. Haiku gets the request’s details and your last message, never a secret, through your Claude Code."))
+                Text(t("Check every request with %@ first", Integration.checkers(of: setup.connected)))
+                Text(t("A request that does not fit the task gets a yellow triangle. The model of the agent that asks gets the request’s details and your last message, never a secret."))
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -231,8 +231,9 @@ private struct StepView: View {
             }
         }
         Problem(setup.chromeProblem)
-        if setup.isChromeReadable {
-            Text(t("Chrome lets other programs on this Mac look into its pages, so an agent could also read a password being typed there. To stop that, turn off View > Developer > Allow JavaScript from Apple Events in Chrome."))
+        if setup.hasChrome || setup.isChromeOpened {
+            // Said rather than checked: macOS blocks a look at Chrome's settings and tells the person about it.
+            Text(t("In Chrome’s menu, keep **View > Developer > Allow JavaScript from Apple Events** off, so that no other program can look into its pages.").markdown)
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }

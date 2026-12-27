@@ -28,7 +28,7 @@ func siteWindow(for question: SiteQuestion) -> (NSAlert, SiteChoice) {
     } else {
         what.append(Fact(question.kind == .pickKey ? t("Key") : t("Account"), choice.list))
     }
-    alert.accessoryView = FactsView([Fact.check(question.review), what, question.details.map(fact)] + whoAsks(question.caller, question.reason))
+    alert.accessoryView = FactsView([Fact.check(question.review, question.caller), what, question.details.map(fact)] + whoAsks(question.caller, question.reason))
     return (alert, choice)
 }
 

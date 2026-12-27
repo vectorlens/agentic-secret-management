@@ -37,8 +37,8 @@ final class Delegate: NSObject, NSApplicationDelegate {
     private let journal: Journal
     private let gate = Gate(
         approver: ApprovalWindow(),
-        reviewer: HaikuReviewer(
-            isOn: { Settings.load().checksRequests == true }, program: Integration.claude.find, folder: folder.path,
+        reviewer: ModelReviewer(
+            isOn: { Settings.load().checksRequests == true }, models: Dictionary(uniqueKeysWithValues: Integration.all.map { ($0.agent, $0.checker) }), folder: folder.path,
             language: Bundle.main.preferredLocalizations.first ?? "en"))
     private let admission = Admission(Settings.load().agents ?? [])
     private var menu: MenuBar!
