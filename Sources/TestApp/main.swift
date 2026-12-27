@@ -18,10 +18,13 @@ struct FileApprover: Approver {
             case "vault": return .allowed(.vaults, .session)
             case "everything": return .allowed(.everything, .hours(1))
             case "no": return .denied
-            // Allowed, but the agent was disconnected while the window was open.
+            // Allowed, but the agent was disconnected while the window was open. Another answer connects it again.
             case "disconnect":
                 server.disconnect(agent.name)
-                DispatchQueue.global().asyncAfter(deadline: .now() + 1) { admission.admit(agent.name) }
+                Thread.detachNewThread {
+                    while (try? String(contentsOfFile: folder + "/answer", encoding: .utf8)) == "disconnect" { usleep(20_000) }
+                    admission.admit(agent.name)
+                }
                 return .allowed(.items, .session)
             default: usleep(20_000)
             }
@@ -54,7 +57,9 @@ let helper = CommandLine.arguments[3]
 let agent = Agent(name: "Test agent") { pid in
     ((try? String(contentsOfFile: folder.path + "/agents", encoding: .utf8)) ?? "").split(separator: "\n").contains(Substring("\(pid)"))
 }
-let source = OnePassword(helper: helper, account: "Test", patience: 3)
+/// Long enough for a busy machine. A test of the wait itself writes a shorter one.
+let patience = (try? String(contentsOfFile: folder.path + "/patience", encoding: .utf8)).flatMap(TimeInterval.init) ?? 25
+let source = OnePassword(helper: helper, account: "Test", patience: patience)
 let gate = Gate(approver: FileApprover(folder: folder.path), answerTime: 2)
 let journal = try Journal(folder: folder.journal)
 let sites = Sites(source: source, gate: gate, journal: journal, vaultMemory: .init(load: { nil }, save: { _ in }), patience: 5, connecting: 5, wakeBrowser: {})

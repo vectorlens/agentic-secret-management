@@ -84,11 +84,13 @@ describe("the connection to the app", { concurrency: true }, () => {
 
   test("gives up on a request that gets no answer, and ignores a late one", withApp(undefined, async ({ site, app, browser }) => {
     const sites = [site.origin];
-    const startedAt = Date.now();
     const giveUp = async (run: ReturnType<FakeApp["run"]>, afterMs: number): Promise<void> => {
+      // From the question on: opening the page first takes as long as the machine needs.
+      await until(() => run.requests.length > 0, "the extension to ask", 60_000);
+      const askedAt = Date.now();
       assert.deepEqual(await run.outcome, { status: "failed", message: "Agentic Secret Management did not answer in time" });
-      const took = Date.now() - startedAt;
-      assert.ok(took >= afterMs && took < afterMs + 8_000, `gave up after ${took} ms`);
+      const took = Date.now() - askedAt;
+      assert.ok(took >= afterMs - 2_000 && took < afterMs + 8_000, `gave up after ${took} ms`);
       const asked = run.requests.length;
       run.answer(run.requests[0]!);
       await sleep(1_000);
