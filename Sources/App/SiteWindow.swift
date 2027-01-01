@@ -46,6 +46,7 @@ private func fact(_ detail: SiteQuestion.Detail) -> Fact {
     case .passwordIfAsked: Fact(t("Password"), t("typed once, if the site asks for it again"))
     case .types: Fact(t("Types"), t("the two-factor code and the password, each once and only if the site asks"))
     case .item(let title): Fact(t("Item"), line(title, limit: 100), .strong)
+    case .siteNotInItem: Fact(t("Note"), t("this item has no address of this site"))
     case .otherAccount(let name): Fact(t("Careful"), t("the page shows a code for the account “%@”. Allow only if it is the same account", line(name, limit: 100)), .warning)
     }
 }

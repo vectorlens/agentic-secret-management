@@ -134,6 +134,7 @@ The app decides; the extension only reports addresses. Checked for every secret 
 
 - `https` only, plain `http` only on localhost.
 - Same port and exactly the same host as the saved address, with or without `www.`.
+- When saving a new key, the approved page takes the place of the saved address: the key comes from the site and nothing from 1Password goes to it. The window says when the item has no address of that site.
 - The form must send to that same host, to its subdomain when the item's autofill setting allows it, or to any other address saved in the same item.
 - When signing in, a one-time code is given only after the password in the same task. A code alone can confirm deleting something, so that takes a `confirm` task with an approval of its own.
 - In `confirm`: the code once and the password once, never the username.

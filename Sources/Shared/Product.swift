@@ -4,7 +4,7 @@ public enum Product {
     public static let name = "Agentic Secret Management"
     public static let command = "agentic-secret-management"
     public static let identifier = "ai.vectorlens.agenticsecretmanagement"
-    public static let version = "0.7.0"
+    public static let version = "0.7.1"
 }
 
 public struct Folder {

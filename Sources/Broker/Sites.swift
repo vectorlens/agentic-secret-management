@@ -30,7 +30,8 @@ public final class Sites {
 
     private struct Target {
         var item: ItemName
-        var websites: [Website]
+        /// The approved page. Other addresses of the item do not count: nobody was asked about them.
+        var page: Address
         var field: String
         var overwrites: Bool
         /// Nothing says what the key looks like, so the person has to recognise it.
@@ -66,7 +67,7 @@ public final class Sites {
         var websites: [Website] {
             switch kind {
             case .signIn(let login), .confirmation(let login), .twoFactor(let login, _), .recoveryCodes(let login): login.websites
-            case .save(let target): target.websites
+            case .save(let target): [Website(url: target.page.origin, fill: .host)]
             }
         }
         var item: ItemName {
@@ -347,13 +348,10 @@ public final class Sites {
     private func saveSecret(_ task: Task, _ clicks: [String], _ prefix: String?, _ query: ItemQuery, _ field: String) throws -> [String: JSON] {
         let item = try catalog.find(query)
         let described = try source.describe(item)
-        let websites = described.websites + described.addresses
-        guard task.page.mayShowForm(of: websites) else {
-            throw SourceError("the item \"\(item.title)\" is not saved for \(task.page.hostAndPort). If this is the right site, ask the person to add its address to the item in 1Password")
-        }
+        let isKnown = task.page.mayShowForm(of: described.websites + described.addresses)
         let field = line(field, limit: 100)
-        let target = Target(item: item, websites: websites, field: field, overwrites: try source.wouldOverwrite(field, in: item), isUnclear: (prefix ?? "").isEmpty)
-        let details: [SiteQuestion.Detail] = [.clicks(clicks), target.overwrites ? .overwrites(field) : .newField(field)]
+        let target = Target(item: item, page: task.page, field: field, overwrites: try source.wouldOverwrite(field, in: item), isUnclear: (prefix ?? "").isEmpty)
+        let details: [SiteQuestion.Detail] = [.clicks(clicks), target.overwrites ? .overwrites(field) : .newField(field)] + (isKnown ? [] : [.siteNotInItem])
         _ = try ask(task, .saveSecret, details, [.init(id: item.id, label: item.title, vault: item.vault.name)], suggested: item.id)
         synced { task.entry.touch([item]) }
         let start: [String: JSON] = ["mode": "save", "clicks": strings(clicks), "prefix": prefix.map(JSON.string) ?? .null]
