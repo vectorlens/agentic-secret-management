@@ -91,7 +91,7 @@ case "run":
     arguments.rest = Array(arguments.rest[..<end])
     run(program, &arguments)
 
-case "mcp": serveMCP()
+case "mcp": serveMCP(unreadIn: arguments.option("--unread").flatMap { Int32($0) })
 case "help", "--help", "-h": print(usage)
 case "version", "--version": print(Product.version + "\n")
 default: fail("unknown command \(command); see \(Product.command) help", 2)
