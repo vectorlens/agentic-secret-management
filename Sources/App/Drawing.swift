@@ -16,6 +16,9 @@ func drawWindows(into folder: String) {
     for (name, question) in [
         ("one", Question(caller: caller, action: .run, items: [stripe], program: "pytest")),
         ("several", Question(caller: caller, action: .access, items: [stripe, registry])),
+        ("commas", Question(caller: caller, action: .access, items: [
+            ItemName(id: "i1", title: "Web statistics · reporting, read only", vault: vault), ItemName(id: "i2", title: "Search console · service account for the reporting job", vault: vault),
+        ])),
         ("most", Question(caller: caller, action: .access, items: (1...Question.mostItems).map { ItemName(id: "m\($0)", title: "Service number \($0) with a longer name", vault: VaultName(id: "v\($0)", name: "Vault \($0)")) })),
         ("antigravity", { var other = caller; (other.agent, other.title, other.task) = ("Antigravity", "Antigravity (412)", nil); var asked = Question(caller: other, action: .run, items: [stripe], program: "pytest"); asked.review = .unavailable; return asked }()),
         ("bare", Question(caller: bare, action: .read, items: [stripe])),
