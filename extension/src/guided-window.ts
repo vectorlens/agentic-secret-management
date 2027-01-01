@@ -1,6 +1,6 @@
 import type { App } from "./app.ts";
 import type { Outcome } from "./protocol.ts";
-import { type Frame, openOwnWindow, type OwnWindow } from "./own-window.ts";
+import { type Frame, openOwnWindow, type OwnWindow, PAGE_SIZE } from "./own-window.ts";
 
 export const POLL_MS = 500;
 /** How long something may take to show up before the person is asked to step in. */
@@ -16,7 +16,7 @@ export type View =
 
 /** A window in which only frames of the approved site are read or clicked. */
 export const openGuidedWindow = async (url: string, mayClick: App["mayClick"], ended: AbortSignal) => {
-  const window = await openOwnWindow(url, false, ended);
+  const window = await openOwnWindow(url, PAGE_SIZE, false, ended);
   const allowed = new Map<string, boolean>();
 
   const look = async (): Promise<View> => {
@@ -45,7 +45,7 @@ export const openGuidedWindow = async (url: string, mayClick: App["mayClick"], e
 
 export type Press = "pressed" | "settling" | "stuck" | "waiting" | "none_left";
 
-/** Presses the named buttons one by one, each only when exactly one visible button has that name. */
+/** Presses what is named one by one, each only when exactly one visible button or choice has that name. */
 export const createPresser = (window: OwnWindow, labels: readonly string[], beforePress: (origin: string) => void = () => {}) => {
   const remaining = [...labels];
   let sightings = 0;

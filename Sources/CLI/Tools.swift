@@ -83,7 +83,7 @@ enum Tools {
             what is missing. The 1Password item must exist.
             """,
             [
-                "clicks": several("Exact visible texts of the buttons to press, in order, e.g. [\"Create token\", \"Confirm\"]", 1, 5),
+                "clicks": several("Exact visible texts of what to press, in order: buttons, and entries of lists and menus after what opens them, e.g. [\"Create token\", \"30 days\", \"Never\", \"Confirm\"]", 1, 5),
                 "prefix": one("How the key starts, if the documentation says so, e.g. ghp_", 20),
                 "item": item,
                 "field": one("Field to save it in; created when missing, overwritten when present", 100),

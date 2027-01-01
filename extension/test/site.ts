@@ -77,6 +77,21 @@ const PAGES: Record<string, string> = {
     <div id="more" hidden><button type="button" onclick="revealMasked('${API_KEY}')">Confirm</button></div>`),
   "/keys/renamed": keys(`<form action="/keys/created"><button>Utwórz klucz</button></form>`),
   "/keys/created": keys(`<p>${API_KEY}</p>`),
+  "/keys/wide": keys(`<style>@media (max-width: 900px) { .wide { display: none } }</style>
+    <button type="button" class="wide" onclick="more.hidden = false">New key</button>
+    <p id="more" hidden><button type="button" onclick="reveal('${API_KEY}')"><svg width="16" height="16"></svg><span class="wide">Create Token</span></button></p>`),
+  // The way component libraries build it: opens and chooses on the way of the mouse button, next to a real list out of sight.
+  "/keys/list": keys(`<button type="button" role="combobox" onpointerdown="list.hidden = false; setTimeout(() => addEventListener('pointerup', (up) => up.stopPropagation(), { capture: true, once: true }))">30 days</button>
+    <select aria-hidden="true" style="position:absolute;width:1px;height:1px"><option>30 days</option><option>Never</option></select>
+    <div id="list" role="listbox" hidden><div role="option">30 days (default)</div>
+      <div role="option" onpointerup="list.remove(); more.hidden = false">Never</div></div>
+    <p id="more" hidden><button type="button" onclick="reveal('${API_KEY}')">Create Token</button></p>`),
+  "/keys/choices": keys(`<label><input type="radio" name="use" onchange="days.hidden = false"> Somewhere else</label>
+    <select id="days" hidden onchange="if (value === '0') more.hidden = false"><option value="30">30 days</option><option value="0">Never</option></select>
+    <p id="more" hidden><span role="button" onclick="menu.hidden = false">More</span></p>
+    <div id="menu" role="menu" hidden><div role="menuitem" onclick="reveal('${API_KEY}')">Create Token</div></div>`),
+  "/keys/dialog": keys(`<button type="button" onclick="dialog.showModal()">Create Token</button>
+    <dialog id="dialog"><button type="button" onclick="reveal('${API_KEY}')">Create Token</button></dialog>`),
   "/keys/twins": keys(`<button type="button" onclick="reveal('A')">Create Token</button><button type="button" onclick="reveal('B')">Create Token</button>`),
   "/keys/pair": keys(`<button type="button" onclick="reveal('${API_KEY} client-id-9876543210abc')">Create Token</button>`),
   "/keys/id-first": keys(`<button type="button" onclick="reveal('AKIAIOSFODNN7EXAMPLE'); later.hidden = false">Create Token</button>

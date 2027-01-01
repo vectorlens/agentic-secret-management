@@ -2,13 +2,18 @@ import type {} from "./page-api.ts";
 
 export type Frame = { frameId: number; documentId: string; origin: string };
 
+/** Enough for a sign-in form. */
+export const FORM_SIZE = { width: 520, height: 760 };
+/** Like the tab where the names of the buttons were read: in a narrow window many sites hide or shorten them. */
+export const PAGE_SIZE = { width: 1280, height: 860 };
+
 /**
  * A popup window of its own. It never joins an agent's tab group, so browser agents, which only
  * reach the tabs in their group, cannot read it while it holds a password. When `ended` fires it closes,
  * unless `keep` was called.
  */
-export const openOwnWindow = async (url: string, focused: boolean, ended: AbortSignal) => {
-  const window = await chrome.windows.create({ url, type: "popup", width: 520, height: 760, focused });
+export const openOwnWindow = async (url: string, size: typeof FORM_SIZE, focused: boolean, ended: AbortSignal) => {
+  const window = await chrome.windows.create({ url, type: "popup", ...size, focused });
   const windowId = window?.id;
   const tabId = window?.tabs?.[0]?.id;
   if (windowId === undefined || tabId === undefined) throw new Error("Chrome did not open a window");
