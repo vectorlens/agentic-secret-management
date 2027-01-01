@@ -1,16 +1,11 @@
 "allow access: %@ (%@)" = "dać dostęp: %@ (%@)";
 "Let %@ use “%@”?" = "Czy %@ może użyć „%@”?";
 "Let %@ use these items?" = "Czy %@ może użyć tych wpisów?";
-"Items" = "Wpisy";
 "Item" = "Wpis";
-"Vaults" = "Sejfy";
-"Vault" = "Sejf";
 "Secrets" = "Sekrety";
 "Access to" = "Dostęp do";
 "For" = "Na ile";
-"Project" = "Projekt";
 "no project" = "bez projektu";
-"Session" = "Sesja";
 "Agent says" = "Agent pisze";
 "You said" = "Ty ostatnio";
 "Allow" = "Pozwól";
@@ -54,7 +49,6 @@
 "Let %@ turn on two-factor codes on %@?" = "Czy %@ może włączyć kody 2FA na %@?";
 "Let %@ save the recovery codes from %@?" = "Czy %@ może zapisać kody odzyskiwania z %@?";
 "Which of these is the key?" = "Co z tego jest kluczem?";
-"Page" = "Strona";
 "Key" = "Klucz";
 "Account" = "Konto";
 "Save in" = "Zapis w";
@@ -146,7 +140,6 @@
 "%@ answered: %@" = "Odpowiedź %@: %@";
 "Add again" = "Dodaj ponownie";
 "%@ may still ask, but its settings no longer have the tools." = "%@ nadal może prosić, ale w jego ustawieniach nie ma już narzędzi.";
-"Check" = "Ocena";
 "Warning" = "Ostrzeżenie";
 "%@ did not answer, so nobody checked this" = "%@: brak odpowiedzi, prośba nie jest sprawdzona";
 "This may not fit the task" = "To może nie pasować do zadania";

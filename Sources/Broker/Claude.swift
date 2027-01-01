@@ -78,8 +78,8 @@ func context(session: String, home: String) -> (task: String?, step: String?) {
         task = lastLine(in: data, with: "\"kind\":\"human\"") { entry in
             guard entry.origin?.kind == "human" else { return nil }
             return switch entry.message.content {
-            case .text(let text): text
-            case .blocks(let blocks): blocks.compactMap(\.text).joined(separator: " ")
+            case .text(let text): ownWords(text)
+            case .blocks(let blocks): ownWords(blocks.compactMap(\.text).joined(separator: "\n"))
             }
         }
         if task != nil || size <= tail { break }
@@ -92,6 +92,15 @@ func context(session: String, home: String) -> (task: String?, step: String?) {
         return ours.map { $0.input?.description ?? $0.input?.reason ?? "" }
     }
     return (task.map { line($0, limit: 400) }, step.flatMap { $0.isEmpty ? nil : line($0, limit: 200) })
+}
+
+/// Without what the message quotes or the apps add to it, which the agent or a stranger may have written.
+/// Pasted text counts when there is nothing else, since then it is what the person asked for.
+private func ownWords(_ text: String) -> String? {
+    let message = text.replacing(/(?s)<!--.*?-->|<system-reminder>.*?<\/system-reminder>/, with: "\n")
+    let own = message.replacing(/(?s)<pasted_content\b.*?<\/pasted_content[^>]*>/, with: "\n")
+        .split(whereSeparator: \.isNewline).filter { !$0.drop(while: \.isWhitespace).hasPrefix(">") }.joined(separator: "\n")
+    return [own, message.replacing(/<\/?pasted_content[^>]*>/, with: " ")].first { !$0.allSatisfy(\.isWhitespace) }
 }
 
 /// Searches from the end, so that only a few lines of a long transcript are ever decoded.

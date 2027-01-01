@@ -21,15 +21,12 @@ func siteWindow(for question: SiteQuestion) -> (NSAlert, SiteChoice) {
     addButtons(alert)
     choice.allow = alert.buttons[0]
     let first = question.choices[0]
-    var what = [Fact(t("Page"), question.address, .strong)]
-    if question.kind == .createAccount {
-        what += [Fact(t("Item"), first.label, .strong), Fact(t("Save in"), question.choices.count == 1 ? Fact.text(first.vault, .strong) : choice.list)]
-    } else if question.choices.count == 1 {
-        what += [Fact(question.kind == .pickKey ? t("Key") : t("Item"), first.label, .strong), Fact(t("Vault"), first.vault, .strong)]
-    } else {
-        what.append(Fact(question.kind == .pickKey ? t("Key") : t("Account"), choice.list))
-    }
-    alert.accessoryView = FactsView([Fact.check(question.review, question.caller), what, question.details.map(fact)] + whoAsks(question.caller, question.reason))
+    let isOnly = question.choices.count == 1
+    var subjects = [Subject(symbol: "globe", title: question.address)]
+    if isOnly || question.kind == .createAccount { subjects.append(.init(symbol: "key.fill", title: first.label, place: isOnly ? first.vault : nil)) }
+    let toChoose = isOnly ? [] : [Fact(question.kind == .createAccount ? t("Save in") : question.kind == .pickKey ? t("Key") : t("Account"), choice.list)]
+    alert.informativeText = whoAsks(question.caller)
+    alert.accessoryView = FactsView(subjects, question.review, question.caller, [why(question.caller, question.reason), question.details.map(fact) + toChoose])
     return (alert, choice)
 }
 

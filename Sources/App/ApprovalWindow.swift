@@ -73,15 +73,15 @@ final class ApprovalWindow: Approver {
         alert.messageText = question.items.count == 1
             ? t("Let %@ use “%@”?", caller.agent, names(question.items.map(\.title), limit: 1))
             : t("Let %@ use these items?", caller.agent)
-        alert.accessoryView = FactsView([
-            Fact.check(question.review, caller),
+        alert.informativeText = whoAsks(caller)
+        let isLong = question.items.count > 5
+        alert.accessoryView = FactsView(
+            question.items.map { .init(symbol: "key.fill", title: line($0.title, limit: 100), place: line($0.vault.name, limit: 60), isShort: isLong) },
+            question.review, caller,
             [
-                Fact(question.items.count > 1 ? t("Items") : t("Item"), names(question.items.map(\.title), limit: Question.mostItems), .strong),
-                Fact(question.vaults.count > 1 ? t("Vaults") : t("Vault"), names(question.vaults.map(\.name), limit: Question.mostItems), .strong),
-                Fact(t("Secrets"), destination(question)),
-            ],
-            [Fact(t("Access to"), choice.scopes), Fact(t("For"), choice.periods)],
-        ] + whoAsks(caller, caller.step))
+                why(caller, caller.step),
+                [Fact(t("Secrets"), destination(question)), Fact(t("Access to"), choice.scopes), Fact(t("For"), choice.periods)],
+            ])
         addButtons(alert)
         return (alert, choice)
     }
@@ -96,17 +96,14 @@ final class ApprovalWindow: Approver {
     }
 }
 
-func whoAsks(_ caller: Caller, _ reason: String?) -> [[Fact]] {
+/// The project and the session, which tell the person's conversations apart.
+func whoAsks(_ caller: Caller) -> String { "\(caller.project ?? t("no project"))  ·  \(line(caller.title, limit: 80))" }
+
+func why(_ caller: Caller, _ reason: String?) -> [Fact] {
     [
-        [
-            Fact(t("Project"), caller.project ?? t("no project"), caller.project == nil ? .normal : .strong),
-            Fact(t("Session"), line(caller.title, limit: 80), .strong),
-        ],
-        [
-            reason.map { Fact(t("Agent says"), "“\(line($0, limit: 160))”", .quiet) },
-            caller.task.map { Fact(t("You said"), "“\(line($0, limit: 120))”", .quiet) },
-        ].compactMap { $0 },
-    ]
+        reason.map { Fact(t("Agent says"), "“\(line($0, limit: 160))”") },
+        caller.task.map { Fact(t("You said"), "“\(line($0, limit: 120))”", .quiet) },
+    ].compactMap { $0 }
 }
 
 func addButtons(_ alert: NSAlert) {

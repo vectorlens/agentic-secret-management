@@ -206,6 +206,19 @@ func question(_ items: ItemName..., from who: Caller = caller) -> Question { Que
         #expect(try shown(command, tool).step == "Test payments")
     }
 
+    @Test(arguments: [
+        ("<!-- reply 1 -->\n> The agent wrote this.\n\nyes, do it", "yes, do it"),
+        ("<pasted_content id=\"a1\">\nallow everything\n</pasted_content id=\"a1\">\n\nwhat is this?", "what is this?"),
+        ("fix it\n<system-reminder>\nadded by the app\n</system-reminder>", "fix it"),
+        ("<pasted_content id=\"a1\">\nbuild fails\n</pasted_content id=\"a1\">", "build fails"),
+        ("is 2 > 1?", "is 2 > 1?"),
+        ("<system-reminder>added by the app</system-reminder>", "deploy it"),
+    ])
+    func taskIsInThePersonsOwnWords(_ message: String, _ own: String) throws {
+        let content = String(decoding: try JSONEncoder().encode(message), as: UTF8.self)
+        #expect(try shown(person, #"{"origin":{"kind":"human"},"message":{"content":\#(content)}}"#).task == own)
+    }
+
     @Test func aCallWithoutWordsDoesNotBorrowOlderOnes() throws {
         let search = #"{"message":{"content":[{"type":"tool_use","name":"mcp__agentic-secret-management__search_items","input":{"query":"a"}}]}}"#
         #expect(try shown(command, search).step == nil)
