@@ -67,6 +67,8 @@
 "Field" = "Pole";
 "%@ (new)" = "%@ (nowe)";
 "%@: replaces what is there now" = "%@: zastąpi obecną wartość";
+"Note" = "Informacja";
+"this item has no address of this site" = "ten wpis nie ma adresu tej strony";
 "Careful" = "Uwaga";
 "the page shows a code for the account “%@”. Allow only if it is the same account" = "strona pokazuje kod dla konta „%@”. Pozwól tylko wtedy, gdy to to samo konto";
 "Choose a vault" = "Wybierz sejf";

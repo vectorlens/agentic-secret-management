@@ -178,13 +178,18 @@ private let key: JSON = "sk-test-0123456789abcdef"
         #expect(entry.caller.title == caller.title && entry.caller.task == nil)
     }
 
-    @Test func aKeyMayGoToAnItemThatNamesItsSiteInAField() throws {
+    @Test func aKeyMayGoToAnyItemAndTheWindowSaysWhenTheSiteIsNotInIt() throws {
         let save = { SiteRequest.saveSecret(SitePage(url: $0, reason: "a key"), clicks: ["Create"], prefix: "sk-", item: ItemQuery("shop")!, field: "key") }
-        let browsing = try Browsing(.chosen("shop"))
+        let browsing = try Browsing(.chosen("shop"), .chosen("shop"))
         browsing.source.addresses = [Website(url: "https://api.example.com", fill: .host)]
         #expect(try browsing.start(save("https://api.example.com/keys")).status == ["status": "in_progress"])
-        #expect(try browsing.start(save("https://example.com/keys")).status["status"] == "failed")
-        #expect(browsing.asked.count == 1)
+        #expect(!browsing.asked[0].details.contains(.siteNotInItem), "named in a field of the item")
+        let task = try browsing.start(save("https://example.com/keys")).id
+        #expect(browsing.asked[1].details.contains(.siteNotInItem))
+        func capture(_ origin: String) -> JSON? { browsing.report("captured", task, ["origin": .string(origin), "values": [key], "confirm": false])?["ok"] }
+        #expect(capture("https://api.example.com") == false, "in the item, but not what the person approved")
+        #expect(browsing.secret(task, "password") == "absent")
+        #expect(capture("https://example.com") == true)
     }
 
     @Test func aPasswordIsReadThreeTimesAtMost() throws {
@@ -230,12 +235,9 @@ private let key: JSON = "sk-test-0123456789abcdef"
         #expect(throws: SourceError.self) { try browsing.sites.answer(.wait(task: task), otherCaller) }
     }
 
-    @Test func aKeyIsTakenOnlyFromTheItemsSite() throws {
+    @Test func aKeyIsTakenOnlyFromTheApprovedSite() throws {
         let browsing = try Browsing(.chosen("shop"), .denied, .chosen("1"))
-        let elsewhere = SitePage(url: "https://evil.net/keys", reason: "")
         let query = ItemQuery(item: "Shop")
-        #expect(try browsing.start(.saveSecret(elsewhere, clicks: ["Create"], prefix: nil, item: query, field: "token")).status["status"] == "failed")
-        #expect(browsing.asked.isEmpty)
         let task = try browsing.start(.saveSecret(page, clicks: ["Create"], prefix: "sk-", item: query, field: "token")).id
         #expect(browsing.asked[0].details == [.clicks(["Create"]), .overwrites("token")])
         func capture(_ origin: String, _ values: [JSON], _ confirm: Bool) -> JSON? { browsing.report("captured", task, ["origin": .string(origin), "values": .array(values), "confirm": .bool(confirm)]) }

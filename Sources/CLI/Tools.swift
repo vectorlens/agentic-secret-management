@@ -80,7 +80,7 @@ enum Tools {
             """
             Generate an API key or token on a website and save it in 1Password without seeing it, instead of pressing the button that reveals it \
             yourself. Opens the url in its own window, presses the buttons you name and saves the new value. It cannot type, so the person completes \
-            what is missing. The 1Password item must exist and have the site's address.
+            what is missing. The 1Password item must exist.
             """,
             [
                 "clicks": several("Exact visible texts of the buttons to press, in order, e.g. [\"Create token\", \"Confirm\"]", 1, 5),
@@ -158,7 +158,7 @@ enum Tools {
         "denied": "The person said no. Do not retry unless they ask.",
         "unanswered": "Nobody answered the approval window. Ask the person before trying again.",
         "timed_out": "Nobody finished the form in time. Ask the person whether to try again.",
-        "site_mismatch": "The form is on an address the login is not saved for. For a new account, pass the address of the form itself. For an existing login, ask the person to check the address and add it to the item in 1Password.",
+        "site_mismatch": "The page is on another address than the approved or saved one. For a new key, pass the address of the page that creates it. For a new account, pass the address of the form itself. For an existing login, ask the person to check the address and add it to the item in 1Password.",
         "no_login_saved": "No login is saved for exactly this address, or for the named account. Do not try another account. If the form is on another address of the same site, pass that one. Otherwise tell the person; they can add the address to the item in 1Password.",
         "already_registered": "This account is already in 1Password. Use login.",
         "failed": "Tell the person what failed.",

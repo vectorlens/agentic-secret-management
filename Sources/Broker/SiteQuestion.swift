@@ -21,6 +21,8 @@ public struct SiteQuestion {
         /// The code or the password, whichever the site asks for.
         case types
         case item(String)
+        /// The item has no address of this site. Fine for a new key, which comes from the site and is not given to it.
+        case siteNotInItem
         /// The page belongs to an account by this name, which may not be the chosen one.
         case otherAccount(String)
     }
