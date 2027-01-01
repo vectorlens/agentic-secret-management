@@ -3,9 +3,18 @@ import Shared
 
 /// The Model Context Protocol over standard input and output, for clients of the current version and of those
 /// that still open with `initialize`. Written by hand because the official SDK brings a web server along.
-func serveMCP() -> Never {
+func serveMCP(unreadIn handedOver: Int32?) -> Never {
     let server = MCPServer()
-    while let line = readLine() { if !line.isEmpty { server.handle(line) } }
+    let program = OwnProgram()
+    var lines = Lines(unreadIn: handedOver)
+    while let line = lines.next() {
+        if line.isEmpty { continue }
+        // Possible at any time, since the server remembers nothing but the calls in progress.
+        if let program, server.isIdle, program.isReplaced {
+            program.restart(["mcp"], unread: Array(line.utf8) + [10] + lines.unread)
+        }
+        server.handle(line)
+    }
     // The client is gone. Ending the process closes any window that still waits for an answer.
     exit(0)
 }
@@ -30,6 +39,8 @@ private final class MCPServer {
     private let output = NSLock()
     private let state = NSLock()
     private var calls: [JSON: Call] = [:]
+
+    var isIdle: Bool { synced { calls.isEmpty } }
 
     func handle(_ line: String) {
         guard let message = try? JSONDecoder().decode(Message.self, from: Data(line.utf8)) else {
@@ -83,7 +94,8 @@ private final class MCPServer {
         guard isAccepted else { throw ProtocolError(code: -32603, message: "too many calls at once, or an ID used twice") }
         Thread.detachNewThread { [self] in
             let result = Result { try Tools.run(name, params["arguments"] ?? [:], call) }
-            synced { calls[id] = nil }
+            // After the answer, which a restart would otherwise cut off.
+            defer { synced { calls[id] = nil } }
             if call.isCancelled { return }
             switch result {
             case .success(nil): reply(id, error: ProtocolError(code: -32602, message: "there is no tool \(name)"))

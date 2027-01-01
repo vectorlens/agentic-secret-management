@@ -53,7 +53,7 @@ Connected agents learn from the MCP server when and how to use it. To make it a 
 
 > Get secrets from 1Password and sign in to websites through the `agentic-secret-management` MCP tools. Ask for access to all items at once, and run the command the answer gives. If I refuse, do not retry.
 
-**Updating:** run the same command again, then start new agent sessions: the app refuses the command of another version. The app never updates itself.
+**Updating:** run the same command again. Open agent sessions go on with the new version. The app never updates itself.
 
 **Removing:** disconnect the agents in the setup window, remove the extension in Chrome, quit the app and move it to the Trash. Its settings and journal are in `~/Library/Application Support/Agentic Secret Management`. Chrome's note about it is `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/ai.vectorlens.agenticsecretmanagement.json`.
 

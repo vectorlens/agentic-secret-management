@@ -70,7 +70,7 @@ public final class Server {
     private func serve(_ connection: Int32) {
         // Before anything it says is read.
         guard let peer = Peer(of: connection), peer.codeHash == client else {
-            return refuse(connection, "this is not the \(Product.command) that belongs to the running app; if the app was just updated, restart it")
+            return refuse(connection, "this is not the \(Product.command) that belongs to the running app; if the app was just updated, try again, and if that does not help, restart it")
         }
         guard let request = try? Wire.receive(Request.self, from: connection) else { return }
         guard let (caller, agent) = recogniser.caller(above: peer.pid) else {

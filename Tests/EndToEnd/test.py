@@ -13,8 +13,8 @@ CURRENT = {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcon
 
 
 class McpClient:
-    def __init__(self, env):
-        self.process = subprocess.Popen([CLI, "mcp"], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
+    def __init__(self, env, command=CLI):
+        self.process = subprocess.Popen([command, "mcp"], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
         self.last = 0
 
     def send(self, method, params=None, **more):
@@ -281,6 +281,31 @@ class EndToEnd(unittest.TestCase):
                 if settings: Path(empty, "settings.json").write_text(settings)
                 done = subprocess.run([CLI, "search", "x"], env={**self.env, "SECRETS_TEST_FOLDER": empty}, capture_output=True, text=True, timeout=30)
                 self.assertIn(reason, done.stderr)
+
+    def test_mcp_goes_on_as_the_new_version_after_an_update(self):
+        installed, new = self.folder + "/command", self.folder + "/new"
+        shutil.copy(CLI, new)
+        shutil.copy(CLI, installed)
+        # Another version: the app answers only the one it came with.
+        subprocess.run(["codesign", "--force", "--sign", "-", "--identifier", "earlier", installed], check=True, capture_output=True)
+        client = McpClient(self.env, installed)
+        self.addCleanup(client.close)
+        failed, said = client.call("search_items", query="stripe")
+        self.assertTrue(failed)
+        self.assertIn("just updated", said)
+        os.rename(new, installed)
+        # Two at once, in one write, and a third cut in half: none may get lost.
+        call = lambda id, word: json.dumps({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": {
+            "name": "search_items", "arguments": {"query": word}, "_meta": CURRENT}})
+        third = call("c", "stripe")
+        client.process.stdin.write(call("a", "stripe") + "\n" + call("b", "bank") + "\n" + third[:40])
+        client.process.stdin.flush()
+        answers = {answer["id"]: answer["result"] for answer in (client.receive(), client.receive())}
+        client.process.stdin.write(third[40:] + "\n")
+        answers["c"] = client.receive()["result"]
+        self.assertEqual({id: answer["isError"] for id, answer in answers.items()}, {"a": False, "b": False, "c": False})
+        self.assertIn("op://v1/i1", answers["a"]["content"][0]["text"])
+        self.assertEqual(client.close(), 0)
 
     def test_mcp_ends_with_its_client(self):
         client = McpClient(self.env)
