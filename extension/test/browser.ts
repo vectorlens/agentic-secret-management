@@ -52,8 +52,11 @@ export const startBrowser = async (home: string, socket: string, extension = bui
   const context = await chromium.launchPersistentContext(profile, {
     executablePath: chromiumPath(),
     headless: false,
+    // Otherwise Playwright gives every page the same size, whatever size its window has.
+    viewport: null,
     args: [
       "--headless=new",
+      "--screen-info={1920x1080}",
       `--disable-extensions-except=${extension}`,
       `--load-extension=${extension}`,
     ],

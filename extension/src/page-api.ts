@@ -24,7 +24,7 @@ type PageApi = {
   fillSignup(profile: SignupProfile, password: string | null): void;
   clearSecrets(): void;
   canClick(label: string): ClickResult;
-  click(label: string): ClickResult;
+  click(label: string): Promise<ClickResult>;
   keyTexts(prefix: string | null): KeyTexts;
   /** `links` carry the whole set-up (link or QR code); `manual` is the secret written out for typing. */
   twoFactorSetup(): Promise<{ links: string[]; manual: string[] }>;

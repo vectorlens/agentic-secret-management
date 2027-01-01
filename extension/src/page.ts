@@ -170,15 +170,39 @@ globalThis.agenticSecrets ??= (() => {
 
   const normal = (text: string): string => text.replace(/\s+/g, " ").trim().toLowerCase();
 
+  const BUTTONS = "button, a, [role=button], input[type=submit], input[type=button]";
+  /** Entries of lists and menus, what opens them, and labels of things to tick. */
+  const CHOICES = "option, label, [role=option], [role^=menuitem], [role=combobox], [role=tab], [role=radio], [role=checkbox]";
+
+  const canBePressed = (element: HTMLElement): boolean => {
+    if (element instanceof HTMLOptionElement) {
+      const list = element.closest("select");
+      // Lists drawn by the page itself often keep a real one next to them, out of sight.
+      return list !== null && isUsable(list) && list.offsetWidth > 1 && !list.closest("[aria-hidden=true]") && !list.disabled;
+    }
+    if (element instanceof HTMLLabelElement) {
+      const { control } = element;
+      const ticks = control instanceof HTMLInputElement && /^(radio|checkbox)$/.test(control.type);
+      if (!ticks && !(control instanceof HTMLButtonElement)) return false;
+    }
+    return isUsable(element);
+  };
+
+  /** With a dialog open, what lies behind it does not count. */
+  const inFront = (elements: HTMLElement[]): HTMLElement[] => {
+    if (elements.length < 2) return elements;
+    const inDialog = elements.filter((element) => element.closest("dialog:modal, [aria-modal=true]"));
+    const reachable = elements.filter((element) => !element.closest("[inert], [aria-hidden=true]"));
+    return [inDialog, reachable].find(({ length }) => length > 0) ?? elements;
+  };
+
   const buttonsLabelled = (label: string): HTMLElement[] => {
     const wanted = normal(label);
     const matching = roots()
-      .flatMap((root) => [
-        ...root.querySelectorAll<HTMLElement>("button, a, [role=button], input[type=submit], input[type=button]"),
-      ])
+      .flatMap((root) => [...root.querySelectorAll<HTMLElement>(`${BUTTONS}, ${CHOICES}`)])
       .filter(
         (element) =>
-          isUsable(element) &&
+          canBePressed(element) &&
           !element.matches(":disabled, [aria-disabled=true]") &&
           [
             element.innerText,
@@ -186,7 +210,28 @@ globalThis.agenticSecrets ??= (() => {
             element instanceof HTMLInputElement ? element.value : "",
           ].some((text) => normal(text) === wanted),
       );
-    return matching.filter((element) => !matching.some((other) => other !== element && element.contains(other)));
+    return inFront(matching.filter((element) => !matching.some((other) => other !== element && element.contains(other))));
+  };
+
+  const press = async (element: HTMLElement): Promise<void> => {
+    if (element instanceof HTMLOptionElement) {
+      element.selected = true;
+      for (const type of ["input", "change"]) element.closest("select")?.dispatchEvent(new Event(type, { bubbles: true }));
+      return;
+    }
+    // All that a mouse does, since many lists and menus react before the click. They set themselves up
+    // between down and up, so a list that is pressed in no time takes the next press for the end of this one.
+    const { left, top, width, height } = element.getBoundingClientRect();
+    const at = { bubbles: true, cancelable: true, composed: true, clientX: left + width / 2, clientY: top + height / 2, detail: 1 };
+    const pointer = { ...at, pointerId: 1, pointerType: "mouse", isPrimary: true };
+    element.dispatchEvent(new PointerEvent("pointermove", pointer));
+    element.dispatchEvent(new MouseEvent("mousemove", at));
+    element.dispatchEvent(new PointerEvent("pointerdown", { ...pointer, buttons: 1 }));
+    element.dispatchEvent(new MouseEvent("mousedown", { ...at, buttons: 1 }));
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    element.dispatchEvent(new PointerEvent("pointerup", pointer));
+    element.dispatchEvent(new MouseEvent("mouseup", at));
+    if (element.isConnected) element.click();
   };
 
   const canClick = (label: string): "clicked" | "missing" | "ambiguous" =>
@@ -339,7 +384,7 @@ globalThis.agenticSecrets ??= (() => {
     "click",
     (event) => {
       const onButton = event.composedPath().some(
-        (node) => node instanceof Element && node.matches("button, a, [role=button], input[type=submit], input[type=button]"),
+        (node) => node instanceof Element && node.matches(BUTTONS),
       );
       personClicked ||= event.isTrusted && onButton;
     },
@@ -348,9 +393,9 @@ globalThis.agenticSecrets ??= (() => {
 
   return {
     canClick,
-    click: (label) => {
+    click: async (label) => {
       const result = canClick(label);
-      if (result === "clicked") buttonsLabelled(label)[0]!.click();
+      if (result === "clicked") await press(buttonsLabelled(label)[0]!);
       return result;
     },
     keyTexts,

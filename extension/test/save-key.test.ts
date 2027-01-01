@@ -63,6 +63,17 @@ describe("saving a key", { concurrency: 5 }, () => {
     assert.ok(!JSON.stringify(requests).includes(OLD_KEY));
   }));
 
+  for (const [what, page, clicks] of [
+    ["buttons that a narrow window would hide", "wide", ["New key", "Create Token"]],
+    ["an entry of a list that the page draws itself", "list", ["30 days", "Never", "Create Token"]],
+    ["a radio button, an entry of a real list and one of a menu", "choices", ["Somewhere else", "Never", "More", "Create Token"]],
+    ["the button in a dialog, not the one of the same name behind it", "dialog", ["Create Token", "Create Token"]],
+  ] as const) test(`presses ${what}`, withSite(async (site) => {
+    const { outcome, saved } = save(`${site.origin}/keys/${page}`, { clicks: [...clicks] });
+    assert.equal((await outcome).status, "submitted");
+    assert.deepEqual(saved, [{ key: API_KEY, asked: false }]);
+  }));
+
   test("presses neither of two buttons with the same name", withSite(async (site) => {
     const { outcome } = save(`${site.origin}/keys/twins`);
     const window = await shared.browser.window(`${site.origin}/keys/twins`);

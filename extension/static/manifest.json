@@ -3,7 +3,7 @@
   "name": "__MSG_name__",
   "description": "__MSG_description__",
   "default_locale": "en",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "minimum_chrome_version": "125",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnm6bPX0yO38++CukWI32n/avM5Z5HbKRzS3I1tVCdJxB7rHDA33okY3946MLAUzlKdnkG/oiRabpqHJw4EzbuzOV0epPOAUrXlqyvrgdXKbWkzmJP8OCnxuOt/NBK0bL2HecR762jvssLZvR54eKMZ3AjVppaoILp27zAxpBUvovcf/3HTilOw/sau8cPDZU/HRRuDbsuJI/DP6WIFJonbQERjiCVt7ase7xYUnckcbGvnw53SzFqEWhQ9UUtnC4aNuuoPHWOTiy74BhqR8UDoummJWj0+y4nYMYVjTyTm9GGfeZw+5CI1xLwvEjkgbNmBMAmwhmaJJCyQGgABq1UQIDAQAB",
   "permissions": ["nativeMessaging", "scripting", "webNavigation", "alarms", "downloads"],

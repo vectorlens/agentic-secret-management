@@ -1,7 +1,7 @@
 import type { AskSecret } from "./app.ts";
 import type { Outcome, SecretKind, SignupProfile } from "./protocol.ts";
 import type { LoginFields, LoginValues } from "./page-api.ts";
-import { type Frame, openOwnWindow, type OwnWindow, sleep } from "./own-window.ts";
+import { FORM_SIZE, type Frame, openOwnWindow, type OwnWindow, sleep } from "./own-window.ts";
 
 const POLL_MS = 500;
 /** Polls without any sign-in field before the site counts as having moved on. */
@@ -19,7 +19,7 @@ const withWindow = async (
   ended: AbortSignal,
   use: (window: OwnWindow) => Promise<Outcome>,
 ): Promise<Outcome> => {
-  const window = await openOwnWindow(url, focused, ended);
+  const window = await openOwnWindow(url, FORM_SIZE, focused, ended);
   try {
     return await use(window);
   } finally {
