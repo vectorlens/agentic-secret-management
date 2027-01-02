@@ -8,7 +8,22 @@ public enum Request: Codable {
     case access([ItemQuery], reason: String?)
     case read(Reference)
     case run(program: String, [Variable])
+    case change(ItemQuery, ItemChange, reason: String?)
     case site(SiteRequest)
+}
+
+/// What an agent may change in an item without knowing any of its secrets.
+public struct ItemChange: Codable {
+    public struct Field: Codable {
+        public var label: String
+        public var value: String
+        public init(label: String, value: String) { (self.label, self.value) = (label, value) }
+    }
+    public var title: String?
+    /// Added to the websites that are there.
+    public var website: String?
+    public var fields: [Field]
+    public init(title: String?, website: String?, fields: [Field]) { (self.title, self.website, self.fields) = (title, website, fields) }
 }
 
 /// What the browser extension does for an agent. Each is a task of its own that the person approves once.
@@ -51,6 +66,7 @@ public enum Reply: Codable {
     case outline(Outline)
     case granted(String, [Outline])
     case values([String])
+    case changed(Outline)
     /// Where a task stands. The object has a `status` and never a secret.
     case task(id: String, JSON)
     case refused(String)

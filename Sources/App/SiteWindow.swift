@@ -1,7 +1,7 @@
 import AppKit
 import Broker
 
-/// The question before something happens on a website.
+/// The question before something happens on a website or to an item.
 func siteWindow(for question: SiteQuestion) -> (NSAlert, SiteChoice) {
     let alert = NSAlert()
     let host = String(question.address.prefix { $0 != "/" })
@@ -16,13 +16,14 @@ func siteWindow(for question: SiteQuestion) -> (NSAlert, SiteChoice) {
         case .enableTwoFactor: t("Let %@ turn on two-factor codes on %@?", agent, host)
         case .saveRecoveryCodes: t("Let %@ save the recovery codes from %@?", agent, host)
         case .pickKey: t("Which of these is the key?")
+        case .changeItem: t("Let %@ change “%@”?", agent, line(question.choices[0].label, limit: 60))
         }
     let choice = SiteChoice(question)
     addButtons(alert)
     choice.allow = alert.buttons[0]
     let first = question.choices[0]
     let isOnly = question.choices.count == 1
-    var subjects = [Subject(symbol: "globe", title: question.address)]
+    var subjects = question.address.isEmpty ? [] : [Subject(symbol: "globe", title: question.address)]
     if isOnly || question.kind == .createAccount { subjects.append(.init(symbol: "key.fill", title: first.label, place: isOnly ? first.vault : nil)) }
     let toChoose = isOnly ? [] : [Fact(question.kind == .createAccount ? t("Save in") : question.kind == .pickKey ? t("Key") : t("Account"), choice.list)]
     alert.informativeText = whoAsks(question.caller)
@@ -45,6 +46,10 @@ private func fact(_ detail: SiteQuestion.Detail) -> Fact {
     case .item(let title): Fact(t("Item"), line(title, limit: 100), .strong)
     case .siteNotInItem: Fact(t("Note"), t("this item has no address of this site"))
     case .otherAccount(let name): Fact(t("Careful"), t("the page shows a code for the account “%@”. Allow only if it is the same account", line(name, limit: 100)), .warning)
+    case .edit(let field):
+        Fact(t("Field"), field.was.map { t("%@: “%@” instead of “%@”", field.label, field.value, line($0, limit: 200)) } ?? t("%@: “%@” (new)", field.label, field.value), .strong)
+    case .newTitle(let title): Fact(t("New name"), title, .strong)
+    case .newWebsite(let host): Fact(t("Website"), t("%@: its password can then be typed there", host), .warning)
     }
 }
 

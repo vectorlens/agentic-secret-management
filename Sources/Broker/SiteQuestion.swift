@@ -1,9 +1,11 @@
-/// What the person is asked before something happens on a website.
+/// What the person is asked before something happens on a website, or to an item itself.
 public struct SiteQuestion {
     public enum Kind: Equatable {
         case login, confirmIdentity, createAccount, saveSecret, enableTwoFactor, saveRecoveryCodes
         /// The page showed several things that could be the key.
         case pickKey
+        /// Without a page.
+        case changeItem
     }
     public enum Detail: Equatable {
         case username(String)
@@ -25,6 +27,10 @@ public struct SiteQuestion {
         case siteNotInItem
         /// The page belongs to an account by this name, which may not be the chosen one.
         case otherAccount(String)
+        case edit(ItemEdit.Field)
+        case newTitle(String)
+        /// From then on the password can be typed there.
+        case newWebsite(String)
     }
     public struct Choice: Equatable {
         public var id: String
@@ -34,6 +40,7 @@ public struct SiteQuestion {
     }
     public var kind: Kind
     public var caller: Caller
+    /// Empty without a page.
     public var address: String
     public var reason: String?
     public var details: [Detail] = []

@@ -11,6 +11,7 @@ enum Tools {
         The secret is in the variable NAME for that command and hidden in its output.
         On a website, login signs in, confirm_identity answers a site that asks again for the two-factor code or the password, create_account registers, save_secret creates an API key and saves it, and enable_two_factor turns on \
         two-factor codes. They work in a window of the person's Chrome that you cannot see, and your own tabs in that profile are signed in afterwards.
+        change_item corrects what is not secret in an item, such as a username or a website.
         The person approves on this Mac. If they refuse, talk to them instead of trying another way.
         """
 
@@ -49,6 +50,32 @@ enum Tools {
                 "required": ["items", "reason"], "additionalProperties": false,
             ],
             "annotations": ["readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false],
+        ],
+        [
+            "name": "change_item", "title": "Change an item",
+            "description": """
+                Change what is not secret in a 1Password item: plain text fields such as the username, the title, or one more website. The person sees \
+                the old and the new values and approves. Never for passwords or keys: save_secret saves those.
+                """,
+            "inputSchema": [
+                "type": "object",
+                "properties": [
+                    "item": item,
+                    "fields": [
+                        "type": "array", "maxItems": 5, "description": "Fields to set; a missing one is created as plain text",
+                        "items": [
+                            "type": "object",
+                            "properties": ["field": one("Its name as show_item lists it, or the ID at the end of its reference", 200), "value": one(nil, 200)],
+                            "required": ["field", "value"], "additionalProperties": false,
+                        ],
+                    ],
+                    "title": one("New title", 200),
+                    "add_website": one("https address of a site to add, so that login can use this item there. Only an address you know belongs to the service.", 2000),
+                    "reason": one("Why, in one short sentence in the person's language. They see it in the window.", 200),
+                ],
+                "required": ["item", "reason"], "additionalProperties": false,
+            ],
+            "annotations": ["readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false],
         ],
         site(
             "login", "Sign in to a website",
@@ -158,8 +185,8 @@ enum Tools {
         "denied": "The person said no. Do not retry unless they ask.",
         "unanswered": "Nobody answered the approval window. Ask the person before trying again.",
         "timed_out": "Nobody finished the form in time. Ask the person whether to try again.",
-        "site_mismatch": "The page is on another address than the approved or saved one. For a new key, pass the address of the page that creates it. For a new account, pass the address of the form itself. For an existing login, ask the person to check the address and add it to the item in 1Password.",
-        "no_login_saved": "No login is saved for exactly this address, or for the named account. Do not try another account. If the form is on another address of the same site, pass that one. Otherwise tell the person; they can add the address to the item in 1Password.",
+        "site_mismatch": "The page is on another address than the approved or saved one. For a new key, pass the address of the page that creates it. For a new account, pass the address of the form itself. For an existing login, check that the address belongs to the service, then add it with change_item.",
+        "no_login_saved": "No login is saved for exactly this address, or for the named account. Do not try another account. If the form is on another address of the same site, pass that one. If a login of this service exists without this address, add it with change_item. Otherwise tell the person.",
         "already_registered": "This account is already in 1Password. Use login.",
         "failed": "Tell the person what failed.",
         "saved": "The key is in 1Password under this reference. Use it with run; ask for access to the item first.",
@@ -199,6 +226,15 @@ enum Tools {
             guard !items.isEmpty, items.count == named.count else { throw Failure(message: "items needs a list of op://vault/item, titles or IDs") }
             guard case .granted(let what, let outlines) = try call.send(.access(items, reason: arguments["reason"]?.string)) else { throw Failure.unexpected }
             return "Allowed. \(what)\n\n" + outlines.map(text).joined(separator: "\n") + "\nUse a field in a command:\n\(command) run --secret NAME=<reference> -- <command>\n"
+
+        case "change_item":
+            guard let item = arguments["item"]?.string.flatMap(ItemQuery.init) else { throw Failure(message: "item needs op://vault/item, a title or an ID") }
+            let named = arguments["fields"]?.array ?? []
+            let fields = named.compactMap { field in field["field"]?.string.flatMap { name in field["value"]?.string.map { ItemChange.Field(label: name, value: $0) } } }
+            guard fields.count == named.count, fields.count <= 5 else { throw Failure(message: "fields needs up to 5 objects with field and value") }
+            let change = ItemChange(title: arguments["title"]?.string, website: arguments["add_website"]?.string, fields: fields)
+            guard case .changed(let outline) = try call.send(.change(item, change, reason: arguments["reason"]?.string)) else { throw Failure.unexpected }
+            return "Changed.\n\n" + text(outline)
 
         case "confirm_account", "wait":
             guard let task = arguments["task_id"]?.string else { throw Failure(message: "task_id is missing") }

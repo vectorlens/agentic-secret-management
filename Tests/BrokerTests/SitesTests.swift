@@ -39,6 +39,8 @@ final class FakeLogins: LoginSource {
     }
     func addCode(_ address: String, to item: ItemName) -> String { add("code"); return "c1" }
     func code(_ field: String, of item: ItemName) -> String? { "123456" }
+    func preview(_ edit: ItemEdit, of item: ItemName) -> ItemEdit { edit }
+    func apply(_ edit: ItemEdit, to item: ItemName) {}
     func confirmCode(_ field: String, of item: ItemName) { add("code confirmed") }
     private func add(_ text: String) { lock.withLock { saved.append(text) } }
 }

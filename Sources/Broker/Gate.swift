@@ -1,7 +1,7 @@
 import Foundation
 
 public enum Action: String, Codable {
-    case search, show, access, read, run
+    case search, show, access, read, run, changeItem
     case login, confirmIdentity, createAccount, saveSecret, enableTwoFactor, saveRecoveryCodes
 }
 
@@ -38,7 +38,7 @@ public enum Answer: Equatable { case allowed(Breadth, Period), denied, none }
 public protocol Approver {
     /// Blocks until the person answers, `cancelled` turns true or time runs out.
     func ask(_ question: Question, until deadline: Date, cancelled: @escaping () -> Bool) -> Answer
-    /// The same for something done on a website.
+    /// The same for something done on a website or to an item.
     func choose(_ question: SiteQuestion, until deadline: Date, cancelled: @escaping () -> Bool) -> SiteAnswer
 }
 
@@ -104,7 +104,7 @@ public final class Gate {
         }
     }
 
-    /// Consent to one thing on one website. It is never remembered.
+    /// Consent to one thing on one website or to one change of an item. It is never remembered.
     func choose(_ question: SiteQuestion, cancelled: @escaping () -> Bool, warned: () -> Void = {}) -> SiteAnswer {
         let deadline = Date() + answerTime
         while window.wait(timeout: .now() + 0.3) == .timedOut {
@@ -133,10 +133,10 @@ public final class Gate {
     public func revokeAll() { synced { consents = [:] } }
     func revoke(_ agent: String) { synced { consents = consents.filter { $0.key.agent != agent } } }
 
-    private var refused: Refusal {
+    var refused: Refusal {
         Refusal(reason: .denied, message: "The person said no to this use. Do not retry and do not look for a way around it; ask them in the conversation.")
     }
-    private var unanswered: Refusal {
+    var unanswered: Refusal {
         Refusal(reason: .unanswered, message: "Nobody answered the approval window. Ask the person in the conversation before trying again.")
     }
 

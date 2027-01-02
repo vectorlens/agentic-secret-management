@@ -40,6 +40,11 @@ func drawWindows(into folder: String) {
         ("key", site(.saveSecret, [.clicks(["Create token", "Confirm"]), .overwrites("token")], [("Shop panel", "Work")], suggested: 0)),
         ("key-elsewhere", site(.saveSecret, [.clicks(["Create token"]), .newField("token"), .siteNotInItem], [("Shop panel", "Work")], suggested: 0)),
         ("two-factor", site(.enableTwoFactor, [.clicks(["Enable", "Continue", "Download"]), .alsoSaves("recovery codes"), .passwordIfAsked], [("Shop panel (anna@example.com)", "Work")], suggested: 0)),
+        ("change", {
+            var asked = site(.changeItem, [.edit(.init(label: "username", value: "office@example.com", was: "anna")), .edit(.init(label: "Plan", value: "Team")), .newWebsite("login.example.com")], [("Shop panel", "Work")], suggested: 0)
+            (asked.address, asked.reason) = ("", "The saved username is out of date")
+            return asked
+        }()),
     ] { draw(siteWindow(for: question).0, name) }
     for (name, setup) in Setup.Step.allCases.map({ ("setup-\($0.rawValue + 1)", Setup(sample: $0)) }) + [
         ("setup-3-opened", Setup(sample: .chrome, isOpened: true)), ("setup-2-claude", Setup(sample: .agents, connected: ["Claude"])),

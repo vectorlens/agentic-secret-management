@@ -98,6 +98,8 @@ type source interface {
 	addCode(ctx context.Context, vault, item, address string) (string, error)
 	code(ctx context.Context, vault, item, field string) (string, error)
 	confirmCode(ctx context.Context, vault, item, field string) error
+	previewEdit(ctx context.Context, vault, item string, wanted edit) (edit, error)
+	editItem(ctx context.Context, vault, item string, agreed edit) error
 }
 
 type request struct {
@@ -114,6 +116,7 @@ type request struct {
 	Label      string   `json:"label"`
 	Value      string   `json:"value"`
 	Overwrite  bool     `json:"overwrite"`
+	Edit       edit     `json:"edit"`
 }
 
 type response struct {
@@ -193,6 +196,10 @@ func answer(ctx context.Context, asked request, from source) (any, error) {
 		return from.code(ctx, asked.Vault, asked.Item, asked.Field)
 	case "confirmCode":
 		return true, from.confirmCode(ctx, asked.Vault, asked.Item, asked.Field)
+	case "previewEdit":
+		return from.previewEdit(ctx, asked.Vault, asked.Item, asked.Edit)
+	case "editItem":
+		return true, from.editItem(ctx, asked.Vault, asked.Item, asked.Edit)
 	default:
 		return nil, fmt.Errorf("unknown method %q", asked.Method)
 	}

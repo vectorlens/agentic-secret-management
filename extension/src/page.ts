@@ -7,6 +7,7 @@ globalThis.agenticSecrets ??= (() => {
   const USERNAME = /user|login|e-?mail|account|identif/i;
   const NEWSLETTER = /newsletter|subscri|search|szukaj/i;
   const OTHER_SIGN_IN = /google|apple|facebook|microsoft|github|linkedin|\bsso\b|passkey|klucz/i;
+  const SIGN_IN_TEXT = /^(sign|log).?in$|^zaloguj( się)?$/i;
   const SUBMIT_TEXT = /zaloguj|sign.?in|log.?in|dalej|next|continue|kontynuuj|verify|zweryfikuj|potwierd|submit/i;
   const CAPTCHA = /captcha|arkoselabs|challenges\.cloudflare|turnstile/i;
   const CHECK_ADDRESS = /verif|challenge|captcha|checkpoint|two-?factor|\b(2fa|mfa|otp)\b/i;
@@ -43,8 +44,17 @@ globalThis.agenticSecrets ??= (() => {
     const all = passwordFields();
     return all.filter(
       (input) =>
-        !hasAutocomplete(input, "new-password") && all.filter((other) => other.form === input.form).length === 1,
+        (!hasAutocomplete(input, "new-password") || isInSignInForm(input)) &&
+        all.filter((other) => other.form === input.form).length === 1,
     );
+  };
+
+  /** Some sites mark the password as new even where they ask for the saved one. What the form's only button says decides. */
+  const isInSignInForm = ({ form }: HTMLInputElement): boolean => {
+    const sends = [...(form?.querySelectorAll<HTMLElement>("button, input[type=submit]") ?? [])].filter(
+      (button) => isUsable(button) && button.matches("[type=submit], button:not([type])"),
+    );
+    return sends.length === 1 && SIGN_IN_TEXT.test(buttonText(sends[0]!).trim());
   };
 
   /** Read from the attribute: a field named "action" would shadow the form's own property. */
@@ -128,9 +138,14 @@ globalThis.agenticSecrets ??= (() => {
     );
   };
 
-  const submit = (from: HTMLInputElement): boolean => {
+  const submit = async (from: HTMLInputElement): Promise<boolean> => {
     blockedSubmit = false;
     const button = submitButton(from);
+    // Many forms turn their button on only after they have noticed what was typed.
+    for (let waited = 0; button?.matches(":disabled, [aria-disabled=true]"); waited += 100) {
+      if (waited >= 2_000) return false;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
     if (button) button.click();
     else if (from.form) from.form.requestSubmit();
     else return false;
@@ -138,7 +153,7 @@ globalThis.agenticSecrets ??= (() => {
   };
 
   const newPasswordFields = (): HTMLInputElement[] =>
-    passwordFields().filter((input) => !hasAutocomplete(input, "current-password"));
+    passwordFields().filter((input) => !hasAutocomplete(input, "current-password") && !isInSignInForm(input));
 
   const SIGNUP_FIELDS: { token: string; pattern: RegExp; value: (profile: SignupProfile) => string | undefined }[] = [
     { token: "email", pattern: /e-?mail/i, value: (p) => p.email ?? (p.username.includes("@") ? p.username : undefined) },
@@ -415,7 +430,7 @@ globalThis.agenticSecrets ??= (() => {
       codeSubmitsTo: submitsTo(otpFields()[0]),
     }),
 
-    fillLogin: ({ username, password, otp }) => {
+    fillLogin: async ({ username, password, otp }) => {
       const usernameInput = usernameField();
       const [passwordInput] = currentPasswordFields();
       const otpInputs = otpFields();

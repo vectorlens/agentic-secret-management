@@ -64,6 +64,7 @@ Connected agents learn from the MCP server when and how to use it. To make it a 
 | `search_items` | Finds items by title, vault, website or tag | no |
 | `show_item` | Lists an item's fields, without values | no |
 | `request_access` | Asks to use one or more items, with a reason you see in the window | yes |
+| `change_item` | Changes a username, a title or another plain field, or adds a website, after you see the old and new values | yes |
 | `login`, `create_account` | Signs in or signs up on a website, in Chrome | yes |
 | `confirm_identity` | Types the two-factor code or the password when a website asks again who is there | yes |
 | `save_secret` | Creates an API key on a website and saves it in 1Password | yes |
@@ -96,7 +97,7 @@ With the check of requests on, it starts your own Claude Code or Codex, which as
 - its settings, its journal and a copy of the extension in `~/Library/Application Support/Agentic Secret Management`
 - its own entry among the MCP servers of the agents you connect
 - a note that lets Chrome start its helper, in `~/Library/Application Support/Google/Chrome/NativeMessagingHosts`
-- logins, keys and two-factor codes in 1Password, each after you agree
+- logins, keys, two-factor codes and changes of items in 1Password, each after you agree
 
 **Where a release comes from:** GitHub builds it from the tagged commit and signs a statement that says so. With [GitHub's command](https://cli.github.com) you can check a download:
 

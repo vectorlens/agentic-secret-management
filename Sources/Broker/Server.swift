@@ -5,7 +5,7 @@ import os
 
 /// Answers the command line, one thread a call.
 public final class Server {
-    private let source: SecretSource
+    private let source: LoginSource
     private let catalog: Catalog
     private let gate: Gate
     private let journal: Journal
@@ -22,7 +22,7 @@ public final class Server {
     private static let mostCalls = 64
 
     /// Without `sites`, nothing is done in a browser.
-    public init(source: SecretSource, gate: Gate, journal: Journal, sites: Sites? = nil, recogniser: Recogniser, admission: Admission, client: Data, socket: String) {
+    public init(source: LoginSource, gate: Gate, journal: Journal, sites: Sites? = nil, recogniser: Recogniser, admission: Admission, client: Data, socket: String) {
         (self.sites, self.admission) = (sites, admission)
         (self.source, self.gate, self.journal) = (source, gate, journal)
         (self.recogniser, self.client, socketPath) = (recogniser, client, socket)
@@ -172,6 +172,11 @@ public final class Server {
         case .read(let reference):
             return .values(try secrets([reference], Question(caller: caller, action: .read, items: []), &entry, cancelled))
 
+        case .change(let query, let change, let reason):
+            let item = try catalog.find(query)
+            entry.touch([item])
+            return .changed(try self.change(item, change, reason, caller, &entry, cancelled))
+
         case .site: throw SourceError("not here")
 
         case .run(let program, let variables):
@@ -179,6 +184,47 @@ public final class Server {
             entry.program = name
             return .values(try secrets(variables.map(\.reference), Question(caller: caller, action: .run, items: [], program: name), &entry, cancelled))
         }
+    }
+
+    private func change(
+        _ item: ItemName, _ change: ItemChange, _ reason: String?, _ caller: Caller, _ entry: inout Entry, _ cancelled: @escaping () -> Bool
+    ) throws -> Outline {
+        // The window shows all of it, so nothing may be too long or hidden in it.
+        for text in change.fields.flatMap({ [$0.label, $0.value] }) + [change.title].compactMap({ $0 }) where text.isEmpty || text != line(text, limit: 200) {
+            throw SourceError("names and values need 1 to 200 characters on one line, without spaces around them")
+        }
+        guard Set(change.fields.map { $0.label.lowercased() }).count == change.fields.count else { throw SourceError("name each field once") }
+        let website = try change.website.map { text in
+            guard let address = Address(text), address.isFillable else { throw SourceError("the website needs an https address") }
+            return address
+        }
+        guard !change.fields.isEmpty || change.title != nil || website != nil else { throw SourceError("name something to change") }
+        if let website, website.mayShowForm(of: try source.describe(item).websites) { throw SourceError("the item already has \(website.hostAndPort)") }
+        let edit = try source.preview(
+            ItemEdit(title: change.title, website: website?.origin, fields: change.fields.map { .init(label: $0.label, value: $0.value) }), of: item)
+
+        let question = SiteQuestion(
+            kind: .changeItem, caller: caller, address: "", reason: reason.map { line($0, limit: 200) },
+            details: edit.fields.map { .edit($0) } + (edit.title.map { [.newTitle($0)] } ?? []) + (website.map { [.newWebsite($0.hostAndPort)] } ?? []),
+            choices: [.init(id: item.id, label: item.title, vault: item.vault.name)], suggested: item.id)
+        entry.caller.step = question.reason
+        var notes = ["changes " + (edit.fields.map(\.label) + (edit.title == nil ? [] : ["title"]) + (website.map { ["website \($0.hostAndPort)"] } ?? [])).joined(separator: ", ")]
+        let answer = gate.choose(question, cancelled: cancelled) { notes.append(Entry.warned) }
+        entry.note = line(notes.joined(separator: "; "), limit: 300)
+        switch answer {
+        case .denied: throw gate.refused
+        case .none: throw cancelled() ? Refusal(reason: .callerLeft) : gate.unanswered
+        case .chosen: break
+        }
+        defer { catalog.forget() }
+        do { try source.apply(edit, to: item) } catch {
+            entry.outcome = .failed
+            throw error
+        }
+        entry.outcome = .approved
+        var changed = item
+        if let title = edit.title { changed.title = title }
+        return outline(changed, try source.describe(item))
     }
 
     private func secrets(_ references: [Reference], _ question: Question, _ entry: inout Entry, _ cancelled: @escaping () -> Bool) throws -> [String] {
@@ -211,6 +257,7 @@ extension Request {
         case .access: .access
         case .read: .read
         case .run: .run
+        case .change: .changeItem
         case .site: .login
         }
     }

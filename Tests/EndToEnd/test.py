@@ -214,7 +214,7 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual((found["supportedVersions"], found["resultType"]), (["2026-07-28"], "complete"))
         listed = new.ask("tools/list", {"_meta": CURRENT})["result"]
         self.assertEqual([t["name"] for t in listed["tools"]], [
-            "search_items", "show_item", "request_access",
+            "search_items", "show_item", "request_access", "change_item",
             "login", "confirm_identity", "create_account", "save_secret", "enable_two_factor", "save_recovery_codes", "confirm_account", "wait"])
         self.assertGreaterEqual(listed["ttlMs"], 0)
         refused = new.ask("tools/list", {"_meta": {**CURRENT, "io.modelcontextprotocol/protocolVersion": "2099-01-01"}})
@@ -245,6 +245,27 @@ class EndToEnd(unittest.TestCase):
         done = self.shell(command)
         self.assertIn("NAME=<concealed>", done.stdout)
         self.assertEqual(len(self.questions()), 1)
+
+    def test_an_item_is_changed_only_as_shown_and_agreed(self):
+        client = self.mcp()
+        change = lambda **more: client.call("change_item", item="Registry token", reason="Out of date", **more)
+        saved = lambda: [json.loads(line) for line in open(self.folder + "/saved")] if os.path.exists(self.folder + "/saved") else []
+        fields = [{"field": "username", "value": "bob"}, {"field": "Plan", "value": "Team"}]
+        self.put("site", "no")
+        self.assertIn("said no", change(fields=fields)[1])
+        for wrong in ({}, {"fields": [{"field": "a", "value": "b\u202ec"}]}, {"fields": [{"field": "a", "value": "x" * 201}]}, {"add_website": "http://example.com"}):
+            self.assertTrue(change(**wrong)[0], wrong)
+        self.assertEqual((saved(), len(self.questions())), ([], 1))
+        self.put("site", "suggested")
+        failed, said = change(fields=fields, title="Registry", add_website="https://login.example.com/start?x=1")
+        self.assertFalse(failed, said)
+        self.assertIn('was: Optional("alice")', self.questions()[-1])
+        self.assertIn('newWebsite("login.example.com")', self.questions()[-1])
+        self.assertEqual([(s["method"], s["edit"]) for s in saved()], [("editItem", {"title": "Registry", "website": "https://login.example.com", "fields": [
+            {"label": "username", "value": "bob", "was": "alice"}, {"label": "Plan", "value": "Team"}]})])
+        entry = self.journal()[-1]
+        self.assertEqual((entry["action"], entry["outcome"]), ("changeItem", "approved"))
+        self.assertNotIn("bob", json.dumps(entry))
 
     def test_mcp_errors_are_words_for_the_agent(self):
         self.put("answer", "no")
