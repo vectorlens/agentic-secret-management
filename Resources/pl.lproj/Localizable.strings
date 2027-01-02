@@ -147,3 +147,10 @@
 "Check every request with %@ first" = "Najpierw sprawdzaj każdą prośbę przez %@";
 " or " = " albo ";
 "A request that does not fit the task gets a yellow triangle. The model of the agent that asks gets the request’s details and your last message, never a secret." = "Prośba, która nie pasuje do zadania, dostaje żółty trójkąt. Model agenta, który pyta, dostaje szczegóły prośby i Twoją ostatnią wiadomość, nigdy sekret.";
+"Let %@ change “%@”?" = "Czy %@ może zmienić „%@”?";
+"change “%@”" = "zmienić „%@”";
+"%@: “%@” instead of “%@”" = "%@: „%@” zamiast „%@”";
+"%@: “%@” (new)" = "%@: „%@” (nowe)";
+"New name" = "Nowa nazwa";
+"Website" = "Strona";
+"%@: its password can then be typed there" = "%@: hasło z tego wpisu będzie można tam wpisać";

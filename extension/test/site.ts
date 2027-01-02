@@ -55,6 +55,16 @@ const PAGES: Record<string, string> = {
     <label>Powtórz hasło <input name="repeat" type="password" autocomplete="new-password"></label>
     <label><input name="terms" type="checkbox" value="yes" required> Akceptuję regulamin</label>
     <button>Załóż konto</button></form>`),
+  // As on some real sites: the password is marked as new, the button waits for the typing and the registration sits in another tab.
+  "/tabs": layout(`<form id="in" method="post" action="/login"><label>Username or email <input name="email"></label>
+    <label>Password <input name="password" type="password" autocomplete="new-password"></label><button type="button"></button>
+    <button type="submit" disabled>Sign In</button></form>
+    <form method="post" action="/register" hidden><input name="user_name"><input name="password" type="password" autocomplete="new-password">
+    <button>Register</button></form><script>
+    document.getElementById("in").addEventListener("input", (event) => setTimeout(() => {
+      const form = event.target.form; form.querySelector("[type=submit]").disabled = !(form.email.value && form.password.value); }, 200));</script>`),
+  "/register-short": layout(`<form method="post" action="/register"><input name="email" type="email">
+    <input name="password" type="password" autocomplete="new-password"><button type="button">Sign in</button><button>Create account</button></form>`),
   "/change-password": layout(`<form method="post" action="/login"><input name="old" type="password">
     <input name="new" type="password"><button>Zmień</button></form>`),
   "/get-form": layout(`<form action="/login"><input name="email" type="email">

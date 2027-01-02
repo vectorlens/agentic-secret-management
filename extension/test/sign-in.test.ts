@@ -28,6 +28,12 @@ describe("signing in", { concurrency: 5 }, () => {
     assert.ok(!shared.browser.hasWindow(site.origin), "the window stayed open");
   }));
 
+  test("signs in where the password is marked as new and the button waits for it", withSite(async (site) => {
+    const outcome = await signIn(`${site.origin}/tabs`).outcome;
+    assert.equal(outcome.status, "submitted");
+    assert.deepEqual(site.submissions, [{ path: "/login", form: { email: USERNAME, password: PASSWORD } }]);
+  }));
+
   test("walks through username, password and a six-box one-time code", withSite(async (site) => {
     const outcome = await signIn(`${site.origin}/two-step`, { otp: OTP }).outcome;
     assert.equal(outcome.status, "submitted");
@@ -42,6 +48,7 @@ describe("signing in", { concurrency: 5 }, () => {
 
   for (const [path, status] of [
     ["/change-password", "failed"],
+    ["/register-short", "failed"],
     ["/foreign-form", "site_mismatch"],
     ["/foreign-button", "site_mismatch"],
   ] as const) {

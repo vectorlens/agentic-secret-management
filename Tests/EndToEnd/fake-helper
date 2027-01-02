@@ -21,6 +21,7 @@ def site(method, asked):
     if method == "login": return {"username": values.get("username", ""), "hasCode": False, "unconfirmed": False}
     if method == "signInValue": return values.get(asked["kind"], "")
     if method == "checkSecret": return False
+    if method == "previewEdit": return {"title": "", "website": "", "fields": [{**f, "was": "alice" if f["label"] == "username" else None} for f in asked["edit"]["fields"]]}
     if method == "code": return "246810"
     with open(here + "/saved", "a") as file: file.write(json.dumps({k: v for k, v in asked.items() if k != "id"}) + "\n")
     if method == "createLogin":

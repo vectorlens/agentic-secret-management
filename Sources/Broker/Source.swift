@@ -50,7 +50,7 @@ public struct LoginDetails: Decodable, Equatable {
     }
 }
 
-/// What signing in to websites needs besides reading.
+/// What signing in to websites and changing items needs besides reading.
 public protocol LoginSource: SecretSource {
     func login(_ item: ItemName) throws -> LoginDetails
     func value(_ kind: SignInValue, of item: ItemName) throws -> String?
@@ -65,6 +65,24 @@ public protocol LoginSource: SecretSource {
     func addCode(_ address: String, to item: ItemName) throws -> String
     func code(_ field: String, of item: ItemName) throws -> String?
     func confirmCode(_ field: String, of item: ItemName) throws
+    /// Throws when the change cannot be made. Writes nothing.
+    func preview(_ edit: ItemEdit, of item: ItemName) throws -> ItemEdit
+    func apply(_ edit: ItemEdit, to item: ItemName) throws
+}
+
+/// A change of an item with what is there now, which has to be the same when it is made.
+public struct ItemEdit: Codable, Equatable {
+    public struct Field: Codable, Equatable {
+        public var label: String
+        public var value: String
+        /// Nil for a field that is not there yet.
+        public var was: String?
+        public init(label: String, value: String, was: String? = nil) { (self.label, self.value, self.was) = (label, value, was) }
+    }
+    /// Nil for what stays as it is.
+    public var title: String?
+    public var website: String?
+    public var fields: [Field]
 }
 
 public struct ListedItem: Codable {

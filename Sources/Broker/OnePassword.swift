@@ -19,6 +19,7 @@ public final class OnePassword: LoginSource {
         var label: String?
         var value: String?
         var overwrite: Bool?
+        var edit: ItemEdit?
 
         init(_ method: String, _ item: ItemName? = nil) { (id, self.method, vault, self.item) = (0, method, item?.vault.id, item?.id) }
         func with<T>(_ key: WritableKeyPath<Call, T?>, _ value: T) -> Call {
@@ -116,6 +117,14 @@ public final class OnePassword: LoginSource {
     public func code(_ field: String, of item: ItemName) throws -> String? { nonEmpty(try ask(String.self, Call("code", item).with(\.field, field))) }
 
     public func confirmCode(_ field: String, of item: ItemName) throws { _ = try ask(Bool.self, Call("confirmCode", item).with(\.field, field)) }
+
+    public func preview(_ edit: ItemEdit, of item: ItemName) throws -> ItemEdit {
+        var seen = try ask(ItemEdit.self, Call("previewEdit", item).with(\.edit, edit))
+        (seen.title, seen.website) = (edit.title, edit.website)
+        return seen
+    }
+
+    public func apply(_ edit: ItemEdit, to item: ItemName) throws { _ = try ask(Bool.self, Call("editItem", item).with(\.edit, edit)) }
 
     private func nonEmpty(_ text: String) -> String? { text.isEmpty ? nil : text }
 

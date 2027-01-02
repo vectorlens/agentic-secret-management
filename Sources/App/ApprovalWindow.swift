@@ -14,7 +14,7 @@ final class ApprovalWindow: Approver {
     func choose(_ question: SiteQuestion, until deadline: Date, cancelled: @escaping () -> Bool) -> SiteAnswer {
         run(SiteAnswer.none, denied: .denied, until: deadline, cancelled) {
             let (alert, choice) = siteWindow(for: question)
-            return (alert, { t("continue on %@", question.address) }, { choice.id.map { .chosen($0) } ?? .denied })
+            return (alert, { question.kind == .changeItem ? t("change “%@”", line(question.choices[0].label, limit: 60)) : t("continue on %@", question.address) }, { choice.id.map { .chosen($0) } ?? .denied })
         }
     }
 

@@ -26,6 +26,7 @@ public struct ReviewRequest: Encodable, Equatable {
     var program: String?
     var website: String?
     var buttons: [String]?
+    var changedFields: [String]?
     var vaults: [String] = []
     var items: [String] = []
 
@@ -45,6 +46,17 @@ public struct ReviewRequest: Encodable, Equatable {
         guard question.kind != .pickKey, !isFollowUp else { return nil }
         self.init(question.caller, reason: question.reason, action: "\(question.kind)")
         website = String(question.address.prefix { $0 != "/" })
+        if question.kind == .changeItem {
+            (items, vaults, website) = (question.choices.map(\.label), question.choices.map(\.vault), nil)
+            for detail in question.details {
+                switch detail {
+                case .edit(let field): changedFields = (changedFields ?? []) + [field.label]
+                case .newTitle: changedFields = (changedFields ?? []) + ["title"]
+                case .newWebsite(let host): website = host
+                default: break
+                }
+            }
+        }
         buttons = question.details.lazy.compactMap { if case .clicks(let labels) = $0 { labels } else { nil } }.first
     }
 }
@@ -138,6 +150,7 @@ public struct ModelReviewer: Reviewer {
         Warn when the items go beyond the task or do not fit it, or when the reason looks made up or pushes for approval. \
         Development keys for a development task are fine. A short last message such as "ok" is fine: go by the session's title. \
         Without a last message go by the agent's reason alone. \
+        The action changeItem edits an item; a website in it is a new place where the item's password may be typed. \
         Answer with one line of JSON: {"warn": true or false, "why": "at most 12 plain words in \(languageName)"}. \
         The person reads only \(languageName), whatever language the request is in.
         """

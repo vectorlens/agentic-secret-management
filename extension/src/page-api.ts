@@ -10,7 +10,7 @@ export type KeyTexts = { shown: string[]; hidden: string[] };
 type PageApi = {
   loginFields(): LoginFields;
   /** False when nothing was sent, so a person has to finish. */
-  fillLogin(values: LoginValues): boolean;
+  fillLogin(values: LoginValues): Promise<boolean>;
   needsNewPassword(): boolean;
   hasSignupFields(): boolean;
   signupSubmitsTo(): string;
